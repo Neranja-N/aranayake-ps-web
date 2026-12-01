@@ -307,7 +307,7 @@ final class NewsController
         if ($trimmed === '') {
             return null;
         }
-        if (preg_match('#^(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/)|youtu\.be/)([a-zA-Z0-9_-]{11})(?:[?&#].*)?$#', $trimmed, $m)) {
+        if (preg_match('~^(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/)|youtu\.be/)([a-zA-Z0-9_-]{11})(?:[?&#].*)?$~', $trimmed, $m)) {
             return 'https://www.youtube.com/watch?v=' . $m[1];
         }
         Security::jsonResponse([
