@@ -17,6 +17,7 @@ import type { LocalizedText } from '../../types';
 interface HeroSlide {
   id: string;
   image: string;
+  objectPosition: string;
   location: LocalizedText;
   eyebrow: LocalizedText;
   title: LocalizedText;
@@ -29,9 +30,14 @@ const SLIDE_DURATION_MS = 6500;
 
 const HERO_SLIDES: HeroSlide[] = [
   {
-    id: 'bathalegala',
-    image: '/assets/images/attraction-bathalegala.jpg',
-    location: { si: 'බතලේගල • අරණායක', en: 'Bathalegala • Aranayake', ta: 'பத்தலேகல • அரநாயக்க' },
+    id: 'sabha-building',
+    image: '/assets/images/hero-sabha-building.jpg',
+    objectPosition: 'object-[center_45%]',
+    location: {
+      si: 'අරණායක ප්‍රාදේශීය සභා ප්‍රධාන කාර්යාලය',
+      en: 'Aranayake Pradeshiya Sabha Head Office',
+      ta: 'அரநாயக்க பிரதேச சபை தலைமையகம்',
+    },
     eyebrow: {
       si: 'සබරගමුව පළාත • නිල ඩිජිටල් පුරවැසි ද්වාරය',
       en: 'Sabaragamuwa Province • Official Civic Portal',
@@ -51,13 +57,18 @@ const HERO_SLIDES: HeroSlide[] = [
     ctaTo: '/services',
   },
   {
-    id: 'asupini-ella',
-    image: '/assets/images/attraction-asupini-ella.jpg',
-    location: { si: 'අසුපිනි ඇල්ල • අරණායක', en: 'Asupini Ella • Aranayake', ta: 'அசுபினி அருவி • அரநாயக்க' },
+    id: 'front-office',
+    image: '/assets/images/hero-front-office.jpg',
+    objectPosition: 'object-[center_48%]',
+    location: {
+      si: '5S පෙරමුණු කාර්යාලය • පුරවැසි සේවා කවුන්ටරය',
+      en: '5S Front Office • Citizen Service Counter',
+      ta: '5S முன் அலுவலகம் • மக்கள் சேவைப் பிரிவு',
+    },
     eyebrow: {
-      si: '24×7 e-Local Government මාර්ගගත පහසුකම',
-      en: '24×7 e-Local Government Digital Payments',
-      ta: '24×7 இணையவழி உள்ளூராட்சி கட்டண சேவை',
+      si: '5S සුහදශීලී පෙරමුණු කාර්යාලය සහ 24×7 eLG ගෙවීම්',
+      en: '5S Citizen Front Office & 24×7 eLG Payments',
+      ta: '5S மக்கள் சேவைப் பிரிவு & 24×7 eLG கட்டணம்',
     },
     title: {
       si: 'කාර්යාලයට නොපැමිණ ඕනෑම වේලාවක මාර්ගගතව ගෙවන්න',
@@ -73,9 +84,14 @@ const HERO_SLIDES: HeroSlide[] = [
     ctaTo: '/pay-online',
   },
   {
-    id: 'devanagala',
-    image: '/assets/images/attraction-devanagala.jpg',
-    location: { si: 'දෙවනගල • ඓතිහාසික උරුමය', en: 'Devanagala • Historic Heritage', ta: 'தேவனகல • வரலாற்றுத் தளம்' },
+    id: 'staff-office',
+    image: '/assets/images/hero-staff-office.jpg',
+    objectPosition: 'object-[center_40%]',
+    location: {
+      si: 'පරිපාලන සහ සංවර්ධන අංශය • අරණායක',
+      en: 'Administrative & Development Office • Aranayake',
+      ta: 'நிருவாக மற்றும் அபிவிருத்தி பிரிவு • அரநாயக்க',
+    },
     eyebrow: {
       si: 'විනිවිදභාවය සහ පළාත් ප්‍රථම ස්ථාන විශිෂ්ටත්වය',
       en: 'Transparent Governance & Award-Winning Service',
@@ -95,26 +111,31 @@ const HERO_SLIDES: HeroSlide[] = [
     ctaTo: '/rti',
   },
   {
-    id: 'uthuwankanda',
-    image: '/assets/images/hero-uthuwankanda.jpg',
-    location: { si: 'අරණායක කඳුකරය • කෑගල්ල', en: 'Aranayake Highlands • Kegalle', ta: 'அரநாயக்க மலைநாடு • கேகாலை' },
+    id: 'public-library',
+    image: '/assets/images/hero-public-library.jpg',
+    objectPosition: 'object-[center_45%]',
+    location: {
+      si: 'අරණායක මහජන පුස්තකාලය සහ විද්‍යුත් පුස්තකාලය',
+      en: 'Aranayake Public Library & E-Library',
+      ta: 'அரநாயக்க பொது நூலகம் & மின் நூலகம்',
+    },
     eyebrow: {
-      si: 'තිරසාර සංවර්ධනය සහ සංචාරක උරුමය',
-      en: 'Sustainable Development & Eco-Heritage',
-      ta: 'நிலையான அபிவிருத்தி & சுற்றுலா பாரம்பரியம்',
+      si: 'මහජන පුස්තකාලය, විද්‍යුත් පුස්තකාලය සහ ප්‍රජා සේවා',
+      en: 'Public Library, E-Library & Community Services',
+      ta: 'பொது நூலகம், மின் நூலகம் & சமூக சேவைகள்',
     },
     title: {
-      si: 'සොබාදහම රකින හරිත අරණායක හෙට දවසක්',
-      en: 'Building a Greener, Thriving Aranayake Together',
-      ta: 'பசுமையான மற்றும் வளமான அரநாயக்கவை உருவாக்குவோம்',
+      si: 'දැනුමෙන් පොහොසත් ප්‍රජාවක් සහ කාර්යක්ෂම නිල සේවා',
+      en: 'Empowering Knowledge Through Public & E-Library Services',
+      ta: 'பொது மற்றும் மின் நூலக சேவைகளால் அறிவுசார் சமூகம்',
     },
     subtitle: {
-      si: 'වර්ග කිලෝමීටර් 118.84ක සුන්දර කඳුකරය, පූජනීය විහාරස්ථාන සහ පාරිසරික උරුමයන් සුරකිමින් නවීන යටිතල පහසුකම් ගොඩනගන්නෙමු.',
-      en: 'Preserving 118.84 sq. km of misty mountains, waterfalls, and sacred heritage while expanding modern rural roads and clean townships.',
-      ta: '118.84 ச.கி.மீ இயற்கை அழகையும் பாரம்பரியத்தையும் பாதுகாத்து நவீன உட்கட்டமைப்பை மேம்படுத்துகிறோம்.',
+      si: 'ළමා අංශය, බැහැර දෙන අංශය, විමර්ශන සහ විද්‍යුත් පුස්තකාල පහසුකම් සමඟ අරණායක ප්‍රාදේශීය සභාවේ සියලු නිල අයදුම්පත් පහසුවෙන් ලබාගන්න.',
+      en: 'Discover our modern Lending, Children, Reference, and E-Library facilities alongside instant access to all official application forms.',
+      ta: 'சிறுவர் பிரிவு, இரவல் பிரிவு மற்றும் மின் நூலக வசதிகளுடன் சபையின் அனைத்து உத்தியோகபூர்வ விண்ணப்பப் படிவங்களையும் பெறுங்கள்.',
     },
-    ctaLabel: { si: 'සංචාරක ස්ථාන නරඹන්න', en: 'Discover Aranayake', ta: 'சுற்றுலா தலங்கள்' },
-    ctaTo: '/attractions',
+    ctaLabel: { si: 'නිල අයදුම්පත් බාගත කරන්න', en: 'Download Official Forms', ta: 'படிவங்களைப் பதிவிறக்கவும்' },
+    ctaTo: '/downloads',
   },
 ];
 
@@ -188,11 +209,11 @@ export const HeroSlider: React.FC = () => {
           <img
             src={currentSlide.image}
             alt={pick(currentSlide.location)}
-            className="h-full w-full object-cover object-center"
+            className={`h-full w-full object-cover ${currentSlide.objectPosition}`}
           />
           {/* Clean directional contrast scrim — preserves vivid photo clarity on right & top */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#090C0E]/90 via-[#090C0E]/55 to-[#090C0E]/15" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#090C0E]/85 via-transparent to-[#090C0E]/20" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#090C0E]/92 via-[#090C0E]/60 to-[#090C0E]/18" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#090C0E]/82 via-transparent to-[#090C0E]/22" />
         </motion.div>
       </AnimatePresence>
 
