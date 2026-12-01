@@ -226,9 +226,21 @@ export interface NewsPayload {
   content_en: string;
   content_ta: string;
   cover_image: string;
+  gallery_images: string[];
+  youtube_url: string;
   is_featured: boolean;
   status: 'draft' | 'published';
   published_at?: string;
+}
+
+export function extractYouTubeId(url?: string | null): string | null {
+  if (!url) return null;
+  const m = url
+    .trim()
+    .match(
+      /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[?&#].*)?$/
+    );
+  return m ? m[1] : null;
 }
 
 export async function createNewsPost(payload: NewsPayload): Promise<{ id: number; slug: string }> {

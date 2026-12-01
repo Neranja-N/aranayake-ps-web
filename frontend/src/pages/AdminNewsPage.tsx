@@ -10,11 +10,16 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
+  Star,
+  X,
+  Youtube,
+  Images,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   createNewsPost,
   deleteNewsPost,
+  extractYouTubeId,
   fetchAdminNews,
   fetchCurrentAdmin,
   isRunningInDemoMode,
@@ -40,6 +45,8 @@ const EMPTY_FORM: NewsPayload = {
   content_en: '',
   content_ta: '',
   cover_image: '/assets/images/news-supplier-notice.jpg',
+  gallery_images: [],
+  youtube_url: '',
   is_featured: false,
   status: 'published',
   published_at: new Date().toISOString().slice(0, 10),
@@ -111,6 +118,10 @@ export const AdminNewsPage: React.FC = () => {
 
   const openEdit = (post: NewsPost) => {
     setEditingId(post.id);
+    const existingGallery = Array.isArray(post.gallery_images) ? [...post.gallery_images] : [];
+    if (post.cover_image && !existingGallery.includes(post.cover_image)) {
+      existingGallery.unshift(post.cover_image);
+    }
     setForm({
       slug: post.slug,
       category: post.category,
@@ -123,30 +134,73 @@ export const AdminNewsPage: React.FC = () => {
       content_si: post.content_si || '',
       content_en: post.content_en || '',
       content_ta: post.content_ta || '',
-      cover_image: post.cover_image || '/assets/images/news-supplier-notice.jpg',
+      cover_image: post.cover_image || existingGallery[0] || '/assets/images/news-supplier-notice.jpg',
+      gallery_images: existingGallery,
+      youtube_url: post.youtube_url || '',
       is_featured: Boolean(post.is_featured),
       status: post.status,
-      published_at: post.published_at ? post.published_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+      published_at: post.published_at
+        ? post.published_at.slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
     });
     setEditorLangTab('si');
     setFeedback(null);
     setShowEditor(true);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleMultiImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const remainingSlots = Math.max(0, 10 - form.gallery_images.length);
+    const toUpload = files.slice(0, remainingSlots);
+    if (toUpload.length === 0) {
+      setFeedback({ type: 'err', msg: 'Maximum 10 gallery images allowed per post.' });
+      return;
+    }
+
     setUploading(true);
     setFeedback(null);
     try {
-      const url = await uploadNewsImage(file);
-      setForm((prev) => ({ ...prev, cover_image: url }));
-      setFeedback({ type: 'ok', msg: 'Image verified & uploaded safely.' });
+      const uploadedUrls: string[] = [];
+      for (const file of toUpload) {
+        const url = await uploadNewsImage(file);
+        uploadedUrls.push(url);
+      }
+      setForm((prev) => {
+        const merged = [...prev.gallery_images];
+        for (const u of uploadedUrls) {
+          if (!merged.includes(u)) merged.push(u);
+        }
+        const cover =
+          prev.cover_image && prev.cover_image !== '/assets/images/news-supplier-notice.jpg'
+            ? prev.cover_image
+            : uploadedUrls[0] || prev.cover_image;
+        return { ...prev, cover_image: cover, gallery_images: merged };
+      });
+      setFeedback({
+        type: 'ok',
+        msg: `${uploadedUrls.length} image(s) verified, re-encoded safely & added to gallery.`,
+      });
     } catch (err) {
       setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Image upload failed.' });
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
+  };
+
+  const removeGalleryImage = (url: string) => {
+    setForm((prev) => {
+      const next = prev.gallery_images.filter((i) => i !== url);
+      const nextCover =
+        prev.cover_image === url ? next[0] || '/assets/images/news-supplier-notice.jpg' : prev.cover_image;
+      return { ...prev, gallery_images: next, cover_image: nextCover };
+    });
+  };
+
+  const setAsCover = (url: string) => {
+    setForm((prev) => ({ ...prev, cover_image: url }));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -195,7 +249,7 @@ export const AdminNewsPage: React.FC = () => {
   if (!user) {
     return (
       <div className="mx-auto max-w-md px-4 py-16">
-        <div className="rounded-3xl bg-white p-8 shadow-lg ring-1 ring-[#EDEFF2]">
+        <div className="rounded-3xl bg-white p-8 shadow-xl ring-1 ring-[#E6EAEF]">
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#111518] text-[#FFCD05] mb-3">
               <Lock className="h-6 w-6" />
@@ -224,7 +278,7 @@ export const AdminNewsPage: React.FC = () => {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -236,40 +290,38 @@ export const AdminNewsPage: React.FC = () => {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={signingIn}
-              className="w-full rounded-xl bg-[#FFCD05] py-3 text-sm font-bold text-[#111518] hover:bg-[#F7B500] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full rounded-xl bg-[#FFCD05] py-3 text-sm font-extrabold text-[#111518] hover:bg-[#F7B500] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {signingIn ? 'Verifying...' : 'Sign In to News Portal'}
             </button>
           </form>
-
-          <div className="mt-6 rounded-xl bg-[#FDF8EE] p-3.5 text-[11px] text-[#714508] leading-relaxed">
-            <strong>Local Preview Tip:</strong> When testing locally without Hostinger PHP/MySQL running, sign in with <code>demo</code> / <code>demo1234</code>. On live Hostinger hosting, only real Argon2id MySQL accounts are accepted.
-          </div>
         </div>
       </div>
     );
   }
 
+  const previewYouTubeId = extractYouTubeId(form.youtube_url);
+
   // AUTHENTICATED NEWS CMS DASHBOARD
   return (
     <div className="site-container py-10">
       {/* Header Bar */}
-      <div className="mb-8 flex flex-col gap-4 rounded-2xl bg-[#111518] p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 rounded-3xl bg-[#111518] p-6 sm:p-7 text-white sm:flex-row sm:items-center sm:justify-between shadow-lg">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FFCD05]">
             <ShieldCheck className="h-4 w-4" />
             {isRunningInDemoMode()
               ? 'Local Offline Preview Mode (Browser Storage)'
-              : 'Connected to Hardened Hostinger MySQL API'}
+              : 'Connected to Live Hardened MySQL + PHP 8.3 API'}
           </div>
-          <h1 className="mt-1 text-xl font-extrabold">
+          <h1 className="mt-1 text-2xl font-extrabold">
             ප්‍රවෘත්ති කළමනාකරණ පුවරුව — News CMS
           </h1>
           <p className="text-xs text-white/70">
@@ -281,7 +333,7 @@ export const AdminNewsPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFCD05] px-4 py-2.5 text-xs font-bold text-[#111518] hover:bg-[#F7B500] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#FFCD05] px-5 py-2.5 text-xs font-extrabold text-[#111518] hover:bg-[#F7B500] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
@@ -289,7 +341,7 @@ export const AdminNewsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
             Sign Out
@@ -314,16 +366,16 @@ export const AdminNewsPage: React.FC = () => {
       {showEditor && (
         <form
           onSubmit={handleSave}
-          className="mb-10 rounded-3xl bg-white p-6 sm:p-8 shadow-md ring-1 ring-[#FFCD05]"
+          className="mb-10 rounded-3xl bg-white p-6 sm:p-8 shadow-lg ring-1 ring-[#FFCD05]"
         >
-          <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#EDEFF2]">
+          <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#E6EAEF]">
             <h2 className="text-lg font-extrabold text-[#111518]">
               {editingId ? 'Edit News Post' : 'Create New News / Notice Post'}
             </h2>
             <button
               type="button"
               onClick={() => setShowEditor(false)}
-              className="text-xs font-bold text-[#687279] hover:text-[#111518] cursor-pointer"
+              className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#687279] hover:bg-[#F2F4F7] hover:text-[#111518] cursor-pointer"
             >
               Cancel
             </button>
@@ -335,7 +387,7 @@ export const AdminNewsPage: React.FC = () => {
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value as NewsCategory })}
-                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3 py-2.5 text-sm"
               >
                 <option value="news">ප්‍රවෘත්ති (News)</option>
                 <option value="notice">නිවේදන (Notice)</option>
@@ -349,7 +401,7 @@ export const AdminNewsPage: React.FC = () => {
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'published' })}
-                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3 py-2.5 text-sm"
               >
                 <option value="published">Published (Live)</option>
                 <option value="draft">Draft (Hidden)</option>
@@ -362,7 +414,7 @@ export const AdminNewsPage: React.FC = () => {
                 type="date"
                 value={form.published_at || ''}
                 onChange={(e) => setForm({ ...form, published_at: e.target.value })}
-                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3 py-2.5 text-sm"
               />
             </div>
 
@@ -373,13 +425,13 @@ export const AdminNewsPage: React.FC = () => {
                 placeholder="e.g. new-road-project-2026"
                 value={form.slug || ''}
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3 py-2.5 text-sm"
               />
             </div>
           </div>
 
-          {/* Language Tabs for Trilingual Authoring */}
-          <div className="mb-4 flex items-center gap-2 border-b border-[#EDEFF2] pb-3">
+          {/* Language Tabs */}
+          <div className="mb-4 flex items-center gap-2 border-b border-[#E6EAEF] pb-3">
             {(['si', 'en', 'ta'] as const).map((code) => (
               <button
                 key={code}
@@ -388,7 +440,7 @@ export const AdminNewsPage: React.FC = () => {
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
                   editorLangTab === code
                     ? 'bg-[#111518] text-[#FFCD05]'
-                    : 'bg-[#F9FAFB] text-[#525C65] hover:bg-[#FDF8EE]'
+                    : 'bg-[#F8FAFC] text-[#525C65] hover:bg-[#FDF8EE]'
                 }`}
               >
                 {code === 'si' ? 'සිංහල (Required)' : code === 'en' ? 'English (Optional)' : 'தமிழ் (Optional)'}
@@ -406,7 +458,7 @@ export const AdminNewsPage: React.FC = () => {
                   maxLength={240}
                   value={form.title_si}
                   onChange={(e) => setForm({ ...form, title_si: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -416,17 +468,17 @@ export const AdminNewsPage: React.FC = () => {
                   maxLength={600}
                   value={form.excerpt_si}
                   onChange={(e) => setForm({ ...form, excerpt_si: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#2E3840] mb-1">සම්පූර්ණ විස්තරය (Content SI) *</label>
                 <textarea
                   required
-                  rows={6}
+                  rows={5}
                   value={form.content_si}
                   onChange={(e) => setForm({ ...form, content_si: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
             </div>
@@ -441,7 +493,7 @@ export const AdminNewsPage: React.FC = () => {
                   maxLength={240}
                   value={form.title_en}
                   onChange={(e) => setForm({ ...form, title_en: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -451,16 +503,16 @@ export const AdminNewsPage: React.FC = () => {
                   maxLength={600}
                   value={form.excerpt_en}
                   onChange={(e) => setForm({ ...form, excerpt_en: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#2E3840] mb-1">English Content</label>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={form.content_en}
                   onChange={(e) => setForm({ ...form, content_en: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
             </div>
@@ -475,7 +527,7 @@ export const AdminNewsPage: React.FC = () => {
                   maxLength={240}
                   value={form.title_ta}
                   onChange={(e) => setForm({ ...form, title_ta: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -485,55 +537,132 @@ export const AdminNewsPage: React.FC = () => {
                   maxLength={600}
                   value={form.excerpt_ta}
                   onChange={(e) => setForm({ ...form, excerpt_ta: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#2E3840] mb-1">முழு விபரம் (Tamil Content)</label>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={form.content_ta}
                   onChange={(e) => setForm({ ...form, content_ta: e.target.value })}
-                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm"
                 />
               </div>
             </div>
           )}
 
-          {/* Cover Image Upload */}
-          <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-[#F9FAFB] p-4 ring-1 ring-[#EDEFF2] sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              {form.cover_image && (
-                <img
-                  src={form.cover_image}
-                  alt="Cover preview"
-                  className="h-14 w-20 rounded-lg object-cover ring-1 ring-[#EDEFF2]"
-                />
-              )}
-              <div>
-                <div className="text-xs font-bold text-[#111518]">Cover Image (JPEG / PNG / WebP, max 5 MB)</div>
-                <div className="text-[11px] text-[#687279]">{form.cover_image}</div>
+          {/* Multi-Image Gallery & Cover Uploader */}
+          <div className="mt-6 rounded-2xl bg-[#F8FAFC] p-5 ring-1 ring-[#E6EAEF] space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FDF8EE] text-[#714508]">
+                  <Images className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="text-xs font-extrabold text-[#111518]">
+                    Photo Gallery — Upload Multiple Images ({form.gallery_images.length} / 10)
+                  </div>
+                  <div className="text-[11px] text-[#687279]">
+                    JPEG, PNG, or WebP (max 5 MB each). Click the star icon to pick the main cover photo.
+                  </div>
+                </div>
               </div>
+
+              <label className="inline-flex items-center gap-2 rounded-xl bg-[#111518] px-4 py-2.5 text-xs font-bold text-[#FFCD05] hover:bg-[#20282E] cursor-pointer shrink-0">
+                <Upload className="h-4 w-4" />
+                <span>{uploading ? 'Uploading...' : 'Add Photos (Multiple)'}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleMultiImageUpload}
+                  className="hidden"
+                />
+              </label>
             </div>
-            <label className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#111518] ring-1 ring-[#EDEFF2] hover:bg-[#FDF8EE] cursor-pointer">
-              <Upload className="h-4 w-4 text-[#714508]" />
-              <span>{uploading ? 'Uploading...' : 'Upload New Image'}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-            </label>
+
+            {form.gallery_images.length > 0 && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                {form.gallery_images.map((imgUrl) => {
+                  const isCover = form.cover_image === imgUrl;
+                  return (
+                    <div
+                      key={imgUrl}
+                      className={`group relative overflow-hidden rounded-xl aspect-[4/3] bg-[#111518] ring-2 ${
+                        isCover ? 'ring-[#FFCD05]' : 'ring-[#E6EAEF]'
+                      }`}
+                    >
+                      <img src={imgUrl} alt="Gallery item" className="h-full w-full object-cover" />
+                      <div className="absolute inset-x-0 top-0 flex items-center justify-between p-1.5 bg-gradient-to-b from-black/60 to-transparent">
+                        <button
+                          type="button"
+                          onClick={() => setAsCover(imgUrl)}
+                          title="Set as main cover image"
+                          className={`rounded-full p-1 cursor-pointer ${
+                            isCover ? 'bg-[#FFCD05] text-[#111518]' : 'bg-black/50 text-white hover:bg-[#FFCD05] hover:text-[#111518]'
+                          }`}
+                        >
+                          <Star className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeGalleryImage(imgUrl)}
+                          title="Remove image"
+                          className="rounded-full bg-black/60 p-1 text-white hover:bg-red-600 cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                      {isCover && (
+                        <span className="absolute bottom-1.5 left-1.5 rounded bg-[#FFCD05] px-1.5 py-0.5 text-[10px] font-extrabold text-[#111518]">
+                          Cover
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <div className="mt-6 flex items-center justify-between">
+          {/* YouTube Video Link Input + Live Preview */}
+          <div className="mt-5 rounded-2xl bg-[#F8FAFC] p-5 ring-1 ring-[#E6EAEF] space-y-3">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#111518]">
+              <Youtube className="h-4 w-4 text-red-600" />
+              <span>YouTube Video Link (Optional)</span>
+            </div>
+            <input
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+              value={form.youtube_url}
+              onChange={(e) => setForm({ ...form, youtube_url: e.target.value })}
+              className="w-full rounded-xl border border-[#E6EAEF] bg-white px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:outline-none"
+            />
+            {form.youtube_url.trim() !== '' && !previewYouTubeId && (
+              <p className="text-[11px] font-semibold text-red-600">
+                Please enter a valid YouTube link (youtube.com/watch?v=... or youtu.be/...).
+              </p>
+            )}
+            {previewYouTubeId && (
+              <div className="max-w-md overflow-hidden rounded-xl aspect-video bg-black ring-1 ring-[#E6EAEF]">
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${previewYouTubeId}?rel=0`}
+                  title="YouTube Preview"
+                  className="h-full w-full border-0"
+                  allowFullScreen
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <label className="inline-flex items-center gap-2 text-xs font-bold text-[#2E3840] cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.is_featured}
                 onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
-                className="h-4 w-4 rounded border-[#EDEFF2] accent-[#714508]"
+                className="h-4 w-4 rounded border-[#E6EAEF] accent-[#714508]"
               />
               Feature this post at top of Home Page
             </label>
@@ -541,7 +670,7 @@ export const AdminNewsPage: React.FC = () => {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#FFCD05] px-6 py-3 text-sm font-bold text-[#111518] hover:bg-[#F7B500] disabled:opacity-60 cursor-pointer"
+              className="rounded-full bg-[#FFCD05] px-7 py-3 text-sm font-extrabold text-[#111518] hover:bg-[#F7B500] disabled:opacity-60 cursor-pointer"
             >
               {saving ? 'Saving...' : editingId ? 'Update News Post' : 'Publish News Post'}
             </button>
@@ -550,75 +679,99 @@ export const AdminNewsPage: React.FC = () => {
       )}
 
       {/* News Posts Management Table */}
-      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#EDEFF2]">
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#E6EAEF]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#F9FAFB] border-b border-[#EDEFF2] text-xs text-[#525C65]">
+            <thead className="bg-[#F8FAFC] border-b border-[#E6EAEF] text-xs text-[#525C65]">
               <tr>
                 <th className="px-5 py-3.5 font-bold">Title (Sinhala / English)</th>
+                <th className="px-5 py-3.5 font-bold">Media</th>
                 <th className="px-5 py-3.5 font-bold">Category</th>
                 <th className="px-5 py-3.5 font-bold">Status</th>
                 <th className="px-5 py-3.5 font-bold">Date</th>
                 <th className="px-5 py-3.5 text-right font-bold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDEFF2]">
-              {posts.map((post) => (
-                <tr key={post.id} className="hover:bg-[#FDFCFB]">
-                  <td className="px-5 py-4">
-                    <div className="font-bold text-[#111518] line-clamp-1">{post.title_si}</div>
-                    {post.title_en && (
-                      <div className="text-xs text-[#687279] line-clamp-1">{post.title_en}</div>
-                    )}
-                  </td>
-                  <td className="px-5 py-4">
-                    <CategoryBadge category={post.category} />
-                  </td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        post.status === 'published'
-                          ? 'bg-emerald-50 text-emerald-800'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {post.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-xs text-[#687279] tabular-nums">
-                    {post.published_at ? post.published_at.slice(0, 10) : '—'}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-2">
-                      {post.status === 'published' && (
-                        <Link
-                          to={`/news/${post.slug}`}
-                          className="rounded-lg p-2 text-[#525C65] hover:bg-[#F9FAFB] hover:text-[#111518]"
-                          title="View live"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Link>
+            <tbody className="divide-y divide-[#E6EAEF]">
+              {posts.map((post) => {
+                const photoCount = Array.isArray(post.gallery_images)
+                  ? post.gallery_images.length
+                  : post.cover_image
+                  ? 1
+                  : 0;
+                return (
+                  <tr key={post.id} className="hover:bg-[#FDFCFB]">
+                    <td className="px-5 py-4">
+                      <div className="font-bold text-[#111518] line-clamp-1">{post.title_si}</div>
+                      {post.title_en && (
+                        <div className="text-xs text-[#687279] line-clamp-1">{post.title_en}</div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => openEdit(post)}
-                        className="rounded-lg p-2 text-[#714508] hover:bg-[#FDF8EE] cursor-pointer"
-                        title="Edit"
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                        {photoCount > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#FDF8EE] px-2 py-0.5 text-[#714508]">
+                            <Images className="h-3 w-3" />
+                            {photoCount}
+                          </span>
+                        )}
+                        {post.youtube_url && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-red-700">
+                            <Youtube className="h-3 w-3" />
+                            YT
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <CategoryBadge category={post.category} />
+                    </td>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          post.status === 'published'
+                            ? 'bg-emerald-50 text-emerald-800'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
                       >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(post.id)}
-                        className="rounded-lg p-2 text-red-600 hover:bg-red-50 cursor-pointer"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {post.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-xs text-[#687279] tabular-nums">
+                      {post.published_at ? post.published_at.slice(0, 10) : '—'}
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center justify-end gap-2">
+                        {post.status === 'published' && (
+                          <Link
+                            to={`/news/${post.slug}`}
+                            className="rounded-lg p-2 text-[#525C65] hover:bg-[#F8FAFC] hover:text-[#111518]"
+                            title="View live"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEdit(post)}
+                          className="rounded-lg p-2 text-[#714508] hover:bg-[#FDF8EE] cursor-pointer"
+                          title="Edit"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(post.id)}
+                          className="rounded-lg p-2 text-red-600 hover:bg-red-50 cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

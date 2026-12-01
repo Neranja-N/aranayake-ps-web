@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import {
   Phone,
   Clock,
@@ -36,6 +36,8 @@ export const Navbar: React.FC = () => {
   const [openMenu, setOpenMenu] = useState<DropdownKey>(null);
   const [scrolled, setScrolled] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -105,8 +107,14 @@ export const Navbar: React.FC = () => {
 
   return (
     <header ref={navRef} className="sticky top-0 z-50 w-full">
-      {/* Ceremonial Gold Accent Line */}
-      <div className="gold-accent-bar h-1 w-full" />
+      {/* Ceremonial Gold Accent Line + Live Scroll Progress */}
+      <div className="relative h-1 w-full bg-[#1C2329]">
+        <div className="gold-accent-bar absolute inset-0 opacity-35" />
+        <motion.div
+          style={{ scaleX, transformOrigin: '0% 50%' }}
+          className="absolute inset-0 bg-gradient-to-r from-[#FFCD05] via-[#FFD83D] to-[#F7B500]"
+        />
+      </div>
 
       {/* Government Utility Bar */}
       <div className="bg-[#0C1013] text-white/85 text-xs border-b border-white/10">

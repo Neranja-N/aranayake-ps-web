@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Calendar, ArrowRight, Newspaper } from 'lucide-react';
+import { Search, Calendar, ArrowRight, Newspaper, Images, Youtube } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { CategoryBadge } from '../components/ui/CategoryBadge';
@@ -108,8 +108,22 @@ export const NewsPage: React.FC = () => {
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute left-3.5 top-3.5">
+                  <div className="absolute left-3.5 top-3.5 flex items-center gap-1.5">
                     <CategoryBadge category={post.category} />
+                  </div>
+                  <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
+                    {Array.isArray(post.gallery_images) && post.gallery_images.length > 1 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
+                        <Images className="h-3 w-3 text-[#FFCD05]" />
+                        {post.gallery_images.length}
+                      </span>
+                    )}
+                    {post.youtube_url && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-600/90 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
+                        <Youtube className="h-3 w-3" />
+                        Video
+                      </span>
+                    )}
                   </div>
                 </div>
 

@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS `news_posts` (
   `content_en` MEDIUMTEXT NULL,
   `content_ta` MEDIUMTEXT NULL,
   `cover_image` VARCHAR(255) NULL DEFAULT NULL,
+  `gallery_images` TEXT NULL DEFAULT NULL,
+  `youtube_url` VARCHAR(255) NULL DEFAULT NULL,
   `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
   `status` ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
   `published_at` DATETIME NULL DEFAULT NULL,

@@ -6,13 +6,40 @@ require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../middleware/auth.php';
 
 /**
- * Strictly parameterized News/Blog CRUD controller.
+ * Strictly parameterized News/Blog CRUD controller with Multi-Image Gallery & YouTube support.
  * All dynamic filters are validated against hardcoded allowlists.
  */
 final class NewsController
 {
     private const ALLOWED_CATEGORIES = ['news', 'notice', 'tender', 'project'];
     private const ALLOWED_STATUSES   = ['draft', 'published'];
+    private const MAX_GALLERY_IMAGES = 10;
+
+    /**
+     * Normalizes a DB row so gallery_images is always a clean string[].
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private static function formatRow(array $row): array
+    {
+        $gallery = [];
+        if (!empty($row['gallery_images']) && is_string($row['gallery_images'])) {
+            $decoded = json_decode($row['gallery_images'], true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $img) {
+                    if (is_string($img) && $img !== '') {
+                        $gallery[] = $img;
+                    }
+                }
+            }
+        }
+        $row['gallery_images'] = $gallery;
+        $row['youtube_url'] = isset($row['youtube_url']) && is_string($row['youtube_url']) && $row['youtube_url'] !== ''
+            ? $row['youtube_url']
+            : null;
+        return $row;
+    }
 
     /**
      * Public GET /api/news?category=news&search=...&page=1&limit=12
@@ -34,7 +61,6 @@ final class NewsController
         }
 
         if ($search !== '') {
-            // Escape LIKE wildcards so user input cannot abuse LIKE patterns
             $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
             $where[]       = '(title_si LIKE :q1 OR title_en LIKE :q2 OR title_ta LIKE :q3 OR excerpt_si LIKE :q4)';
             $likeVal       = '%' . $escapedSearch . '%';
@@ -54,7 +80,7 @@ final class NewsController
 
         $stmt = Database::query(
             "SELECT id, slug, category, title_si, title_en, title_ta, excerpt_si, excerpt_en, excerpt_ta,
-                    cover_image, is_featured, published_at, created_at
+                    cover_image, gallery_images, youtube_url, is_featured, published_at, created_at
              FROM news_posts
              WHERE {$whereSql}
              ORDER BY is_featured DESC, published_at DESC, id DESC
@@ -62,8 +88,10 @@ final class NewsController
             $params
         );
 
+        $items = array_map([self::class, 'formatRow'], $stmt->fetchAll());
+
         Security::jsonResponse([
-            'items'      => $stmt->fetchAll(),
+            'items'      => $items,
             'pagination' => [
                 'page'       => $page,
                 'limit'      => $limit,
@@ -87,7 +115,7 @@ final class NewsController
             "SELECT id, slug, category, title_si, title_en, title_ta,
                     excerpt_si, excerpt_en, excerpt_ta,
                     content_si, content_en, content_ta,
-                    cover_image, is_featured, published_at, created_at, updated_at
+                    cover_image, gallery_images, youtube_url, is_featured, published_at, created_at, updated_at
              FROM news_posts
              WHERE slug = :slug AND status = 'published'
              LIMIT 1",
@@ -99,7 +127,7 @@ final class NewsController
             Security::jsonResponse(['error' => 'Article not found.'], 404);
         }
 
-        Security::jsonResponse(['item' => $post]);
+        Security::jsonResponse(['item' => self::formatRow($post)]);
     }
 
     /**
@@ -113,7 +141,7 @@ final class NewsController
             'SELECT n.id, n.slug, n.category, n.title_si, n.title_en, n.title_ta,
                     n.excerpt_si, n.excerpt_en, n.excerpt_ta,
                     n.content_si, n.content_en, n.content_ta,
-                    n.cover_image, n.is_featured, n.status, n.published_at, n.created_at, n.updated_at,
+                    n.cover_image, n.gallery_images, n.youtube_url, n.is_featured, n.status, n.published_at, n.created_at, n.updated_at,
                     u.full_name AS author_name
              FROM news_posts n
              LEFT JOIN admin_users u ON u.id = n.author_id
@@ -121,7 +149,8 @@ final class NewsController
              LIMIT 200'
         );
 
-        Security::jsonResponse(['items' => $stmt->fetchAll()]);
+        $items = array_map([self::class, 'formatRow'], $stmt->fetchAll());
+        Security::jsonResponse(['items' => $items]);
     }
 
     /**
@@ -133,7 +162,6 @@ final class NewsController
         Security::verifyCsrf();
         $data = self::validatePayload(Security::getJsonBody());
 
-        // Ensure unique slug
         $slug = $data['slug'];
         $existing = Database::query('SELECT id FROM news_posts WHERE slug = :slug LIMIT 1', ['slug' => $slug])->fetch();
         if (is_array($existing)) {
@@ -147,27 +175,29 @@ final class NewsController
         Database::query(
             'INSERT INTO news_posts
              (slug, category, title_si, title_en, title_ta, excerpt_si, excerpt_en, excerpt_ta,
-              content_si, content_en, content_ta, cover_image, is_featured, status, published_at, author_id)
+              content_si, content_en, content_ta, cover_image, gallery_images, youtube_url, is_featured, status, published_at, author_id)
              VALUES
              (:slug, :category, :title_si, :title_en, :title_ta, :excerpt_si, :excerpt_en, :excerpt_ta,
-              :content_si, :content_en, :content_ta, :cover_image, :is_featured, :status, :published_at, :author_id)',
+              :content_si, :content_en, :content_ta, :cover_image, :gallery_images, :youtube_url, :is_featured, :status, :published_at, :author_id)',
             [
-                'slug'         => $slug,
-                'category'     => $data['category'],
-                'title_si'     => $data['title_si'],
-                'title_en'     => $data['title_en'],
-                'title_ta'     => $data['title_ta'],
-                'excerpt_si'   => $data['excerpt_si'],
-                'excerpt_en'   => $data['excerpt_en'],
-                'excerpt_ta'   => $data['excerpt_ta'],
-                'content_si'   => $data['content_si'],
-                'content_en'   => $data['content_en'],
-                'content_ta'   => $data['content_ta'],
-                'cover_image'  => $data['cover_image'],
-                'is_featured'  => $data['is_featured'] ? 1 : 0,
-                'status'       => $data['status'],
-                'published_at' => $publishedAt,
-                'author_id'    => $user['id'],
+                'slug'           => $slug,
+                'category'       => $data['category'],
+                'title_si'       => $data['title_si'],
+                'title_en'       => $data['title_en'],
+                'title_ta'       => $data['title_ta'],
+                'excerpt_si'     => $data['excerpt_si'],
+                'excerpt_en'     => $data['excerpt_en'],
+                'excerpt_ta'     => $data['excerpt_ta'],
+                'content_si'     => $data['content_si'],
+                'content_en'     => $data['content_en'],
+                'content_ta'     => $data['content_ta'],
+                'cover_image'    => $data['cover_image'],
+                'gallery_images' => $data['gallery_images_json'],
+                'youtube_url'    => $data['youtube_url'],
+                'is_featured'    => $data['is_featured'] ? 1 : 0,
+                'status'         => $data['status'],
+                'published_at'   => $publishedAt,
+                'author_id'      => $user['id'],
             ]
         );
 
@@ -210,26 +240,30 @@ final class NewsController
                  content_en = :content_en,
                  content_ta = :content_ta,
                  cover_image = :cover_image,
+                 gallery_images = :gallery_images,
+                 youtube_url = :youtube_url,
                  is_featured = :is_featured,
                  status = :status,
                  published_at = :published_at
              WHERE id = :id',
             [
-                'id'           => $id,
-                'category'     => $data['category'],
-                'title_si'     => $data['title_si'],
-                'title_en'     => $data['title_en'],
-                'title_ta'     => $data['title_ta'],
-                'excerpt_si'   => $data['excerpt_si'],
-                'excerpt_en'   => $data['excerpt_en'],
-                'excerpt_ta'   => $data['excerpt_ta'],
-                'content_si'   => $data['content_si'],
-                'content_en'   => $data['content_en'],
-                'content_ta'   => $data['content_ta'],
-                'cover_image'  => $data['cover_image'],
-                'is_featured'  => $data['is_featured'] ? 1 : 0,
-                'status'       => $data['status'],
-                'published_at' => $publishedAt,
+                'id'             => $id,
+                'category'       => $data['category'],
+                'title_si'       => $data['title_si'],
+                'title_en'       => $data['title_en'],
+                'title_ta'       => $data['title_ta'],
+                'excerpt_si'     => $data['excerpt_si'],
+                'excerpt_en'     => $data['excerpt_en'],
+                'excerpt_ta'     => $data['excerpt_ta'],
+                'content_si'     => $data['content_si'],
+                'content_en'     => $data['content_en'],
+                'content_ta'     => $data['content_ta'],
+                'cover_image'    => $data['cover_image'],
+                'gallery_images' => $data['gallery_images_json'],
+                'youtube_url'    => $data['youtube_url'],
+                'is_featured'    => $data['is_featured'] ? 1 : 0,
+                'status'         => $data['status'],
+                'published_at'   => $publishedAt,
             ]
         );
 
@@ -254,6 +288,29 @@ final class NewsController
         }
 
         Security::jsonResponse(['message' => 'News post deleted.']);
+    }
+
+    private static function isValidRelativeImagePath(string $path): bool
+    {
+        return (bool) preg_match('#^/(api/uploads/news|assets/images)/[a-zA-Z0-9._-]+$#', $path);
+    }
+
+    /**
+     * Strictly validates YouTube URLs and normalizes to canonical watch URL.
+     * Prevents javascript:, arbitrary iframe embeds, or XSS payloads.
+     */
+    private static function normalizeYouTubeUrl(string $raw): ?string
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+        if (preg_match('#^(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/)|youtu\.be/)([a-zA-Z0-9_-]{11})(?:[?&#].*)?$#', $trimmed, $m)) {
+            return 'https://www.youtube.com/watch?v=' . $m[1];
+        }
+        Security::jsonResponse([
+            'error' => 'Invalid YouTube URL. Please enter a valid youtube.com or youtu.be video link.',
+        ], 422);
     }
 
     /**
@@ -289,10 +346,33 @@ final class NewsController
         }
 
         $coverImage = Security::cleanString($body['cover_image'] ?? '', 255);
-        // Only allow safe relative upload/asset paths (blocks javascript:, data:, SSRF URLs)
-        if ($coverImage !== '' && !preg_match('#^/(api/uploads/news|assets/images)/[a-zA-Z0-9._-]+$#', $coverImage)) {
+        if ($coverImage !== '' && !self::isValidRelativeImagePath($coverImage)) {
             Security::jsonResponse(['error' => 'Invalid cover image path.'], 422);
         }
+
+        // Validate optional multi-image gallery array (up to 10 verified relative paths)
+        $cleanGallery = [];
+        if (isset($body['gallery_images']) && is_array($body['gallery_images'])) {
+            foreach ($body['gallery_images'] as $item) {
+                if (count($cleanGallery) >= self::MAX_GALLERY_IMAGES) {
+                    break;
+                }
+                $imgPath = Security::cleanString($item, 255);
+                if ($imgPath !== '') {
+                    if (!self::isValidRelativeImagePath($imgPath)) {
+                        Security::jsonResponse(['error' => 'Invalid gallery image path.'], 422);
+                    }
+                    if (!in_array($imgPath, $cleanGallery, true)) {
+                        $cleanGallery[] = $imgPath;
+                    }
+                }
+            }
+        }
+        if ($coverImage === '' && count($cleanGallery) > 0) {
+            $coverImage = $cleanGallery[0];
+        }
+
+        $youtubeUrl = self::normalizeYouTubeUrl(Security::cleanString($body['youtube_url'] ?? '', 255));
 
         $publishedAt = null;
         if (!empty($body['published_at']) && is_string($body['published_at'])) {
@@ -303,21 +383,23 @@ final class NewsController
         }
 
         return [
-            'slug'         => $slug,
-            'category'     => $category,
-            'title_si'     => $titleSi,
-            'title_en'     => Security::cleanString($body['title_en'] ?? '', 240),
-            'title_ta'     => Security::cleanString($body['title_ta'] ?? '', 240),
-            'excerpt_si'   => $excerptSi !== '' ? $excerptSi : mb_substr($contentSi, 0, 220, 'UTF-8'),
-            'excerpt_en'   => Security::cleanString($body['excerpt_en'] ?? '', 600, true),
-            'excerpt_ta'   => Security::cleanString($body['excerpt_ta'] ?? '', 600, true),
-            'content_si'   => $contentSi,
-            'content_en'   => Security::cleanString($body['content_en'] ?? '', 30000, true),
-            'content_ta'   => Security::cleanString($body['content_ta'] ?? '', 30000, true),
-            'cover_image'  => $coverImage !== '' ? $coverImage : null,
-            'is_featured'  => !empty($body['is_featured']),
-            'status'       => $status,
-            'published_at' => $publishedAt,
+            'slug'                => $slug,
+            'category'            => $category,
+            'title_si'            => $titleSi,
+            'title_en'            => Security::cleanString($body['title_en'] ?? '', 240),
+            'title_ta'            => Security::cleanString($body['title_ta'] ?? '', 240),
+            'excerpt_si'          => $excerptSi !== '' ? $excerptSi : mb_substr($contentSi, 0, 220, 'UTF-8'),
+            'excerpt_en'          => Security::cleanString($body['excerpt_en'] ?? '', 600, true),
+            'excerpt_ta'          => Security::cleanString($body['excerpt_ta'] ?? '', 600, true),
+            'content_si'          => $contentSi,
+            'content_en'          => Security::cleanString($body['content_en'] ?? '', 30000, true),
+            'content_ta'          => Security::cleanString($body['content_ta'] ?? '', 30000, true),
+            'cover_image'         => $coverImage !== '' ? $coverImage : null,
+            'gallery_images_json' => count($cleanGallery) > 0 ? json_encode($cleanGallery, JSON_UNESCAPED_SLASHES) : null,
+            'youtube_url'         => $youtubeUrl,
+            'is_featured'         => !empty($body['is_featured']),
+            'status'              => $status,
+            'published_at'        => $publishedAt,
         ];
     }
 }

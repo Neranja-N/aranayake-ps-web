@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   MapPin,
   Phone,
@@ -15,12 +15,14 @@ import { siteConfig } from '../../data/siteConfig';
 
 export const Footer: React.FC = () => {
   const { t, pick } = useLanguage();
+  const { pathname } = useLocation();
+  const hasStatsOverlap = pathname === '/';
 
   return (
-    <footer className="bg-[#0C1013] text-white/85">
+    <footer className="relative bg-[#0C1013] text-white/85">
       <div className="gold-accent-bar h-1 w-full" />
 
-      <div className="site-container py-16">
+      <div className={`site-container pb-14 ${hasStatsOverlap ? 'pt-32 lg:pt-36' : 'pt-16'}`}>
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Column 1: Institutional Identity */}
           <div className="lg:col-span-4 space-y-5">

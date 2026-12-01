@@ -69,6 +69,8 @@ export interface NewsPost {
   content_en: string;
   content_ta: string;
   cover_image: string | null;
+  gallery_images?: string[];
+  youtube_url?: string | null;
   is_featured: boolean | number;
   status: 'draft' | 'published';
   published_at: string | null;
