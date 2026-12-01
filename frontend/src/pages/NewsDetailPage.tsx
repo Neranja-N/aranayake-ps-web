@@ -14,20 +14,27 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { CategoryBadge } from '../components/ui/CategoryBadge';
-import { extractYouTubeId, fetchPublicNewsBySlug } from '../services/newsApi';
+import { extractYouTubeId, fetchPublicNewsBySlug, getCachedNewsBySlug } from '../services/newsApi';
 import type { NewsPost } from '../types';
 
 export const NewsDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { lang, t, pickNewsField } = useLanguage();
-  const [post, setPost] = useState<NewsPost | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = slug ? getCachedNewsBySlug(slug) : null;
+  const [post, setPost] = useState<NewsPost | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     let active = true;
-    setLoading(true);
+    const cached = getCachedNewsBySlug(slug);
+    if (cached) {
+      setPost(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     fetchPublicNewsBySlug(slug)
       .then((item) => {
         if (active) setPost(item);

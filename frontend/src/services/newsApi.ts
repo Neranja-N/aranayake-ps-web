@@ -3,9 +3,26 @@ import { seedNewsPosts } from '../data/seedNews';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
 const DEMO_STORAGE_KEY = 'aps_local_demo_news_v1';
+const CACHE_TTL_MS = 60_000; // 60s fresh SWR cache
+const OFFLINE_COOLDOWN_MS = 20_000; // Avoid repeated 2s connection timeouts if local DB is offline
 
 let csrfTokenCache = '';
 let isDemoFallback = false;
+let offlineUntil = 0;
+
+interface CacheEntry<T> {
+  data: T;
+  ts: number;
+}
+
+const listCache = new Map<string, CacheEntry<NewsListResponse>>();
+const detailCache = new Map<string, CacheEntry<NewsPost>>();
+
+export function clearNewsCache(): void {
+  listCache.clear();
+  detailCache.clear();
+  offlineUntil = 0;
+}
 
 function readCookie(name: string): string {
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
@@ -80,12 +97,81 @@ export interface NewsListResponse {
   source: 'api' | 'demo';
 }
 
+function buildListCacheKey(params?: {
+  category?: NewsCategory | '';
+  search?: string;
+  page?: number;
+  limit?: number;
+}): string {
+  return `${params?.category || ''}|${(params?.search || '').trim().toLowerCase()}|${params?.page || 1}|${params?.limit || 12}`;
+}
+
+export function getCachedPublicNews(params?: {
+  category?: NewsCategory | '';
+  search?: string;
+  page?: number;
+  limit?: number;
+}): NewsListResponse | null {
+  const entry = listCache.get(buildListCacheKey(params));
+  return entry ? entry.data : null;
+}
+
+export function getCachedNewsBySlug(slug: string): NewsPost | null {
+  const entry = detailCache.get(slug);
+  return entry ? entry.data : null;
+}
+
+function getDemoListResponse(params?: {
+  category?: NewsCategory | '';
+  search?: string;
+  page?: number;
+  limit?: number;
+}): NewsListResponse {
+  const all = getDemoPosts().filter((p) => p.status === 'published');
+  const filtered = all.filter((p) => {
+    const catOk = !params?.category || p.category === params.category;
+    const q = (params?.search || '').trim().toLowerCase();
+    const qOk =
+      !q ||
+      p.title_si.toLowerCase().includes(q) ||
+      p.title_en.toLowerCase().includes(q) ||
+      p.title_ta.toLowerCase().includes(q) ||
+      p.excerpt_si.toLowerCase().includes(q);
+    return catOk && qOk;
+  });
+  const limit = params?.limit || 12;
+  const page = params?.page || 1;
+  const start = (page - 1) * limit;
+  return {
+    items: filtered.slice(start, start + limit),
+    pagination: {
+      page,
+      limit,
+      total: filtered.length,
+      totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+    },
+    source: 'demo',
+  };
+}
+
 export async function fetchPublicNews(params?: {
   category?: NewsCategory | '';
   search?: string;
   page?: number;
   limit?: number;
 }): Promise<NewsListResponse> {
+  const cacheKey = buildListCacheKey(params);
+  const cached = listCache.get(cacheKey);
+  const now = Date.now();
+
+  if (cached && now - cached.ts < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  if (now < offlineUntil) {
+    return getDemoListResponse(params);
+  }
+
   const qs = new URLSearchParams();
   if (params?.category) qs.set('category', params.category);
   if (params?.search) qs.set('search', params.search);
@@ -98,45 +184,38 @@ export async function fetchPublicNews(params?: {
       pagination: NewsListResponse['pagination'];
     }>(`/news${qs.toString() ? `?${qs.toString()}` : ''}`);
     isDemoFallback = false;
-    return { ...data, source: 'api' };
+    offlineUntil = 0;
+    const response: NewsListResponse = { ...data, source: 'api' };
+    listCache.set(cacheKey, { data: response, ts: Date.now() });
+    return response;
   } catch {
-    // Graceful local development preview when PHP/MySQL API is not started locally
     isDemoFallback = true;
-    const all = getDemoPosts().filter((p) => p.status === 'published');
-    const filtered = all.filter((p) => {
-      const catOk = !params?.category || p.category === params.category;
-      const q = (params?.search || '').trim().toLowerCase();
-      const qOk =
-        !q ||
-        p.title_si.toLowerCase().includes(q) ||
-        p.title_en.toLowerCase().includes(q) ||
-        p.title_ta.toLowerCase().includes(q) ||
-        p.excerpt_si.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
-    const limit = params?.limit || 12;
-    const page = params?.page || 1;
-    const start = (page - 1) * limit;
-    return {
-      items: filtered.slice(start, start + limit),
-      pagination: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
-      },
-      source: 'demo',
-    };
+    offlineUntil = Date.now() + OFFLINE_COOLDOWN_MS;
+    return getDemoListResponse(params);
   }
 }
 
 export async function fetchPublicNewsBySlug(slug: string): Promise<NewsPost | null> {
+  const cached = detailCache.get(slug);
+  const now = Date.now();
+
+  if (cached && now - cached.ts < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  if (now < offlineUntil) {
+    return getDemoPosts().find((p) => p.slug === slug && p.status === 'published') || null;
+  }
+
   try {
     const data = await apiFetch<{ item: NewsPost }>(`/news/${encodeURIComponent(slug)}`);
     isDemoFallback = false;
+    offlineUntil = 0;
+    detailCache.set(slug, { data: data.item, ts: Date.now() });
     return data.item;
   } catch {
     isDemoFallback = true;
+    offlineUntil = Date.now() + OFFLINE_COOLDOWN_MS;
     const found = getDemoPosts().find((p) => p.slug === slug && p.status === 'published');
     return found || null;
   }
@@ -158,10 +237,10 @@ export async function loginAdmin(
     });
     csrfTokenCache = data.csrfToken;
     isDemoFallback = false;
+    offlineUntil = 0;
     return { user: data.user, mode: 'api' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
-    // Only offer offline demo mode if the PHP backend is genuinely unreachable (dev preview)
     if (msg === 'NON_JSON_RESPONSE' || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
       if (username === 'demo' && password === 'demo1234') {
         isDemoFallback = true;
@@ -177,7 +256,7 @@ export async function loginAdmin(
         };
       }
       throw new Error(
-        'Live Hostinger PHP/MySQL API not detected locally. For offline UI preview, sign in with username "demo" and password "demo1234".'
+        'Live PHP/MySQL API not reachable. Start XAMPP MySQL or sign in with "demo" / "demo1234" for offline preview.'
       );
     }
     throw err;
@@ -244,6 +323,7 @@ export function extractYouTubeId(url?: string | null): string | null {
 }
 
 export async function createNewsPost(payload: NewsPayload): Promise<{ id: number; slug: string }> {
+  clearNewsCache();
   if (isDemoFallback) {
     const posts = getDemoPosts();
     const newId = Math.max(200, ...posts.map((p) => p.id)) + 1;
@@ -270,6 +350,7 @@ export async function createNewsPost(payload: NewsPayload): Promise<{ id: number
 }
 
 export async function updateNewsPost(id: number, payload: NewsPayload): Promise<void> {
+  clearNewsCache();
   if (isDemoFallback) {
     const posts = getDemoPosts().map((p) =>
       p.id === id
@@ -294,6 +375,7 @@ export async function updateNewsPost(id: number, payload: NewsPayload): Promise<
 }
 
 export async function deleteNewsPost(id: number): Promise<void> {
+  clearNewsCache();
   if (isDemoFallback) {
     saveDemoPosts(getDemoPosts().filter((p) => p.id !== id));
     return;

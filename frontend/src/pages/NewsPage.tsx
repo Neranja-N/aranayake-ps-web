@@ -4,19 +4,28 @@ import { Search, Calendar, ArrowRight, Newspaper, Images, Youtube } from 'lucide
 import { useLanguage } from '../i18n/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { CategoryBadge } from '../components/ui/CategoryBadge';
-import { fetchPublicNews } from '../services/newsApi';
+import { fetchPublicNews, getCachedPublicNews } from '../services/newsApi';
 import type { NewsCategory, NewsPost } from '../types';
 
 export const NewsPage: React.FC = () => {
   const { t, pickNewsField } = useLanguage();
   const [category, setCategory] = useState<NewsCategory | ''>('');
   const [search, setSearch] = useState('');
-  const [posts, setPosts] = useState<NewsPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedPublicNews({ category: '', search: '', limit: 24 });
+  const [posts, setPosts] = useState<NewsPost[]>(initialCached?.items || []);
+  const [loading, setLoading] = useState(!initialCached);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cached = getCachedPublicNews({ category, search, limit: 24 });
+    if (cached) {
+      setPosts(cached.items);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    const delay = search.trim() ? 180 : 0;
     const timer = setTimeout(() => {
       fetchPublicNews({ category, search, limit: 24 })
         .then((res) => {
@@ -25,7 +34,7 @@ export const NewsPage: React.FC = () => {
         .finally(() => {
           if (active) setLoading(false);
         });
-    }, 150);
+    }, delay);
 
     return () => {
       active = false;

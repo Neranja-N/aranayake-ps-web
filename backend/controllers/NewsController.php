@@ -90,6 +90,7 @@ final class NewsController
 
         $items = array_map([self::class, 'formatRow'], $stmt->fetchAll());
 
+        header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
         Security::jsonResponse([
             'items'      => $items,
             'pagination' => [
@@ -127,6 +128,7 @@ final class NewsController
             Security::jsonResponse(['error' => 'Article not found.'], 404);
         }
 
+        header('Cache-Control: public, max-age=60, stale-while-revalidate=300');
         Security::jsonResponse(['item' => self::formatRow($post)]);
     }
 
