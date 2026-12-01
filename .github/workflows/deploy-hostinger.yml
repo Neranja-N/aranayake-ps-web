@@ -57,11 +57,12 @@ jobs:
           server: ${{ secrets.HOSTINGER_FTP_SERVER }}
           username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
           password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          port: 21
           protocol: ftps
           security: loose
           timeout: 60000
           local-dir: ./deploy_stage/
-          server-dir: ./
+          server-dir: ./public_html/
           exclude: |
             **/.git*
             **/.env
