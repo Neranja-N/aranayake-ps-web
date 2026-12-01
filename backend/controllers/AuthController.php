@@ -47,7 +47,7 @@ final class AuthController
         );
 
         AuthMiddleware::issueSession((int) $user['id'], (string) $user['username'], (string) $user['role']);
-        $csrfToken = Security::issueCsrfToken();
+        $csrfToken = Security::issueCsrfToken(true);
 
         Security::jsonResponse([
             'user' => [

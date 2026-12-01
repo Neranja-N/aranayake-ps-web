@@ -68,10 +68,16 @@ final class Security
     }
 
     /**
-     * Issues a fresh CSRF double-submit token cookie readable by same-origin JS.
+     * Returns an existing valid CSRF token cookie (preventing parallel-request race
+     * conditions in React StrictMode / multi-tab sessions) or issues a fresh one.
      */
-    public static function issueCsrfToken(): string
+    public static function issueCsrfToken(bool $forceRotate = false): string
     {
+        $existing = $_COOKIE[self::CSRF_COOKIE_NAME] ?? '';
+        if (!$forceRotate && is_string($existing) && preg_match('/^[a-f0-9]{64}$/', $existing)) {
+            return $existing;
+        }
+
         $token = bin2hex(random_bytes(32));
         setcookie(self::CSRF_COOKIE_NAME, $token, [
             'expires'  => time() + Env::getInt('JWT_TTL_SECONDS', 28800),
@@ -80,6 +86,7 @@ final class Security
             'httponly' => false, // Must be readable by same-origin SPA to mirror in X-CSRF-Token header
             'samesite' => 'Strict',
         ]);
+        $_COOKIE[self::CSRF_COOKIE_NAME] = $token;
         return $token;
     }
 
@@ -90,6 +97,15 @@ final class Security
     {
         $cookieToken = $_COOKIE[self::CSRF_COOKIE_NAME] ?? '';
         $headerToken = $_SERVER[self::CSRF_HEADER_NAME] ?? '';
+
+        if ($headerToken === '' && function_exists('getallheaders')) {
+            foreach (getallheaders() as $name => $val) {
+                if (strtolower((string) $name) === 'x-csrf-token') {
+                    $headerToken = (string) $val;
+                    break;
+                }
+            }
+        }
 
         if ($cookieToken === '' || $headerToken === '' || !hash_equals($cookieToken, $headerToken)) {
             self::jsonResponse(['error' => 'Invalid or missing CSRF token.'], 403);

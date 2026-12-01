@@ -30,7 +30,13 @@ function readCookie(name: string): string {
 }
 
 function getCsrfToken(): string {
-  return csrfTokenCache || readCookie('aps_csrf_token');
+  // Always prefer the live browser cookie so header & cookie can never desync
+  const fromCookie = readCookie('aps_csrf_token');
+  if (fromCookie) {
+    csrfTokenCache = fromCookie;
+    return fromCookie;
+  }
+  return csrfTokenCache;
 }
 
 function getDemoPosts(): NewsPost[] {
