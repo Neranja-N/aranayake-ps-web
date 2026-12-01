@@ -2,11 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  CreditCard,
   FileText,
-  Scale,
-  Briefcase,
-  PhoneCall,
   ArrowRight,
   ArrowUpRight,
   Droplets,
@@ -28,6 +24,13 @@ import {
   Layers,
   Trophy,
 } from 'lucide-react';
+import {
+  PayOnlineIcon,
+  CitizenServicesIcon,
+  FormsDownloadIcon,
+  RtiTransparencyIcon,
+  ContactOfficeIcon,
+} from '../components/ui/QuickAccessIcons';
 import { useLanguage } from '../i18n/LanguageContext';
 import { siteConfig } from '../data/siteConfig';
 import { divisions } from '../data/divisions';
@@ -67,40 +70,35 @@ export const HomePage: React.FC = () => {
     };
   }, []);
 
-  // Unified Gold / Heritage Bronze / Charcoal Ink palette across all 5 equal-height cards
+  // Unified creative frosted-glass design with custom duotone Gold & Bronze SVG icons across ALL 5 cards
   const quickActions = [
     {
       to: '/pay-online',
-      icon: CreditCard,
-      primary: true,
+      icon: PayOnlineIcon,
       title: { si: 'මාර්ගගත ගෙවීම්', en: 'Pay Online (24×7)', ta: 'இணையவழி கட்டணம்' },
       desc: { si: 'වරිපනම්, කඩ කුලී හා වෙන් කිරීම්', en: 'Rates, shop rent & bookings', ta: 'வரிப்பணம் & கடை வாடகை' },
     },
     {
       to: '/services',
-      icon: Briefcase,
-      primary: false,
+      icon: CitizenServicesIcon,
       title: { si: 'පුරවැසි සේවා', en: 'Citizen Services', ta: 'பொதுமக்கள் சேவைகள்' },
       desc: { si: 'බලපත්‍ර, සැලසුම් අනුමැති සහ ගාස්තු', en: 'Licenses, building plans & fees', ta: 'அனுமதிப்பத்திரங்கள் & வரிகள்' },
     },
     {
       to: '/downloads',
-      icon: FileText,
-      primary: false,
+      icon: FormsDownloadIcon,
       title: { si: 'අයදුම්පත්‍ර (PDF)', en: 'Official Forms', ta: 'விண்ணப்பங்கள் (PDF)' },
       desc: { si: 'නිල PDF අයදුම්පත් සහ වාර්තා', en: 'Official PDF forms & reports', ta: 'அதிகாரப்பூர்வ PDF படிவங்கள்' },
     },
     {
       to: '/rti',
-      icon: Scale,
-      primary: false,
+      icon: RtiTransparencyIcon,
       title: { si: 'තොරතුරු අයිතිය', en: 'Right to Information', ta: 'தகவல் அறியும் உரிமை' },
       desc: { si: 'RTI 01 පෝරමය හා නිලධාරීන්', en: 'RTI-01 form & officers', ta: 'RTI-01 படிவம் & அதிகாரிகள்' },
     },
     {
       to: '/contact',
-      icon: PhoneCall,
-      primary: false,
+      icon: ContactOfficeIcon,
       title: { si: 'අප අමතන්න', en: 'Contact Office', ta: 'எம்மைத் தொடர்பு' },
       desc: { si: 'දිප්පිටිය කාර්යාලය — 035 2258075', en: 'Dippitiya office & hotline', ta: 'திப்பிட்டிய அலுவலகம்' },
     },
@@ -137,8 +135,8 @@ export const HomePage: React.FC = () => {
       {/* 1. FULL-BLEED ANIMATED CINEMATIC HERO SLIDER */}
       <HeroSlider />
 
-      {/* 2. EQUAL-HEIGHT ALIGNED 5 QUICK-ACCESS CARDS (ORIGINAL POSITION BELOW HERO — STRICT BRAND PALETTE) */}
-      <section className="site-container -mt-12 relative z-20">
+      {/* 2. UNIFIED CREATIVE FROSTED-GLASS QUICK-ACCESS CARDS (ALL 5 SAME DESIGN, DUOTONE ICONS) */}
+      <section className="site-container -mt-14 relative z-20">
         <StaggerContainer className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 items-stretch">
           {quickActions.map((card) => {
             const Icon = card.icon;
@@ -146,56 +144,36 @@ export const HomePage: React.FC = () => {
               <StaggerItem key={card.to} className="flex">
                 <Link
                   to={card.to}
-                  className={`group relative flex w-full min-h-[168px] flex-col justify-between overflow-hidden rounded-2xl p-5 shadow-xl shadow-slate-900/8 transition-all duration-300 hover:-translate-y-1.5 ${
-                    card.primary
-                      ? 'bg-[#111518] text-white ring-1 ring-[#FFCD05]/60 hover:ring-[#FFCD05]'
-                      : 'bg-white text-[#111518] ring-1 ring-[#E6EAEF] hover:bg-[#FDFCFB] hover:ring-[#FFCD05]'
-                  }`}
+                  className="group relative flex w-full min-h-[178px] flex-col justify-between overflow-hidden rounded-3xl bg-white/92 backdrop-blur-xl p-5 shadow-xl shadow-slate-900/10 ring-1 ring-[#E8DACB] hover:-translate-y-2 hover:bg-gradient-to-br hover:from-white hover:via-[#FDFCFB] hover:to-[#FDF8EE] hover:ring-[#FFCD05] hover:shadow-2xl hover:shadow-[#714508]/12 transition-all duration-300"
                 >
-                  {/* Unified Brand Top Accent Line */}
+                  {/* Decorative Soft Gold Corner Glow + Subtle Geometric Ring */}
                   <div
-                    className={`absolute inset-x-0 top-0 h-1 transition-opacity ${
-                      card.primary
-                        ? 'bg-[#FFCD05]'
-                        : 'bg-gradient-to-r from-[#714508] via-[#FFCD05] to-[#F7B500] opacity-0 group-hover:opacity-100'
-                    }`}
+                    className="pointer-events-none absolute -right-7 -top-7 h-24 w-24 rounded-full bg-[#FFCD05]/12 ring-1 ring-[#FFCD05]/25 transition-transform duration-500 group-hover:scale-125 group-hover:bg-[#FFCD05]/22"
+                    aria-hidden="true"
                   />
 
-                  <div className="flex items-start justify-between gap-2">
-                    <div
-                      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
-                        card.primary
-                          ? 'bg-[#FFCD05] text-[#111518]'
-                          : 'bg-[#FDF8EE] text-[#714508] ring-1 ring-[#FFCD05]/40 group-hover:bg-[#FFCD05] group-hover:text-[#111518]'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
+                  {/* Top Icon Medallion + Animated Circular Arrow */}
+                  <div className="relative flex items-start justify-between gap-2">
+                    <div className="relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FDF8EE] to-[#F8EBD2] ring-1 ring-[#FFCD05]/55 shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:-rotate-3 group-hover:shadow-md group-hover:shadow-[#FFCD05]/30">
+                      <Icon className="h-8 w-8" />
                     </div>
-                    <ArrowUpRight
-                      className={`h-4 w-4 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                        card.primary ? 'text-[#FFCD05]' : 'text-[#687279] group-hover:text-[#714508]'
-                      }`}
-                    />
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FDF8EE] text-[#714508] ring-1 ring-[#E8DACB] transition-all duration-300 group-hover:bg-[#FFCD05] group-hover:text-[#111518] group-hover:ring-[#FFCD05] group-hover:rotate-12">
+                      <ArrowUpRight className="h-4 w-4" />
+                    </span>
                   </div>
 
-                  <div className="mt-4">
-                    <h2
-                      className={`text-sm font-extrabold leading-snug ${
-                        card.primary
-                          ? 'text-white group-hover:text-[#FFCD05]'
-                          : 'text-[#111518] group-hover:text-[#714508]'
-                      } transition-colors`}
-                    >
+                  {/* Clean Aligned Title & Description */}
+                  <div className="relative mt-4">
+                    <h2 className="text-[15px] font-extrabold leading-snug text-[#111518] group-hover:text-[#714508] transition-colors">
                       {pick(card.title)}
                     </h2>
-                    <p
-                      className={`mt-1 text-xs leading-relaxed line-clamp-2 ${
-                        card.primary ? 'text-white/75' : 'text-[#525C65]'
-                      }`}
-                    >
+                    <p className="mt-1 text-xs leading-relaxed text-[#525C65] line-clamp-2">
                       {pick(card.desc)}
                     </p>
                   </div>
+
+                  {/* Smooth Bottom Gold Accent Bar Reveal */}
+                  <div className="absolute inset-x-5 bottom-0 h-1 rounded-t-full bg-gradient-to-r from-[#714508] via-[#FFCD05] to-[#F7B500] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
                 </Link>
               </StaggerItem>
             );
