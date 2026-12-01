@@ -62,7 +62,7 @@ jobs:
           security: loose
           timeout: 60000
           local-dir: ./deploy_stage/
-          server-dir: ./
+          server-dir: /
           exclude: |
             **/.git*
             **/.env
