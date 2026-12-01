@@ -47,6 +47,7 @@ jobs:
           cp -R backend/controllers deploy_stage/api/
           cp -R backend/middleware deploy_stage/api/
           cp -R backend/public/. deploy_stage/api/
+          rm -f deploy_stage/api/router.php
           mkdir -p deploy_stage/api/uploads/news
           cp backend/public/uploads/.htaccess deploy_stage/api/uploads/.htaccess
 
@@ -58,7 +59,7 @@ jobs:
           password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
           protocol: ftps
           local-dir: ./deploy_stage/
-          server-dir: ./public_html/
+          server-dir: ./
           exclude: |
             **/.git*
             **/.env
