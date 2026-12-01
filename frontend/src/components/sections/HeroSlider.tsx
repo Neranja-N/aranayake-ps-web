@@ -197,7 +197,7 @@ export const HeroSlider: React.FC = () => {
       </AnimatePresence>
 
       {/* Main Content Container */}
-      <div className="site-container relative z-10 py-16 lg:py-20">
+      <div className="site-container relative z-10 pt-14 pb-24 lg:pt-16 lg:pb-28">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
           {/* Left Animated Slide Content */}
           <div className="lg:col-span-8">

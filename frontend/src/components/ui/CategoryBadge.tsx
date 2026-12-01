@@ -2,11 +2,12 @@ import React from 'react';
 import type { NewsCategory } from '../../types';
 import { useLanguage } from '../../i18n/LanguageContext';
 
+// Strict Aranayake PS Brand Palette (Gold, Heritage Bronze, Warm Sand, Slate Ink)
 const STYLE_MAP: Record<NewsCategory, string> = {
   news: 'bg-[#FDF8EE] text-[#714508] ring-1 ring-[#FFCD05]/60',
-  notice: 'bg-amber-50 text-amber-900 ring-1 ring-amber-300',
-  tender: 'bg-slate-900 text-[#FFCD05] ring-1 ring-slate-800',
-  project: 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200',
+  notice: 'bg-[#FFCD05] text-[#111518] ring-1 ring-[#F7B500]',
+  tender: 'bg-[#111518] text-[#FFCD05] ring-1 ring-[#2E3840]',
+  project: 'bg-[#482C04] text-[#FFCD05] ring-1 ring-[#714508]',
 };
 
 export const CategoryBadge: React.FC<{ category: NewsCategory }> = ({ category }) => {
