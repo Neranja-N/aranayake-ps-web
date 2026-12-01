@@ -58,6 +58,8 @@ jobs:
           username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
           password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
           protocol: ftps
+          security: loose
+          timeout: 60000
           local-dir: ./deploy_stage/
           server-dir: ./
           exclude: |
