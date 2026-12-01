@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   ShieldCheck,
   Lock,
@@ -259,7 +259,7 @@ export const AdminNewsPage: React.FC = () => {
 
   // AUTHENTICATED NEWS CMS DASHBOARD
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="site-container py-10">
       {/* Header Bar */}
       <div className="mb-8 flex flex-col gap-4 rounded-2xl bg-[#111518] p-6 text-white sm:flex-row sm:items-center sm:justify-between">
         <div>

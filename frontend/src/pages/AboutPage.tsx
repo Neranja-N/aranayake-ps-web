@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Award, MapPin, Users, Building2, ZoomIn, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -21,7 +21,7 @@ export const AboutPage: React.FC = () => {
       />
 
       {/* Vision & Mission Band */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <section className="site-container py-14">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="rounded-2xl bg-[#111518] p-8 text-white shadow-lg">
             <div className="text-xs font-bold uppercase tracking-wider text-[#FFCD05]">
@@ -44,7 +44,7 @@ export const AboutPage: React.FC = () => {
 
       {/* Institutional History */}
       <section className="bg-white border-y border-[#EDEFF2] py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="site-container">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 items-center">
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#714508]">
@@ -74,7 +74,7 @@ export const AboutPage: React.FC = () => {
       </section>
 
       {/* Council Area Map & Organizational Structure */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="site-container py-16">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           {/* Jurisdiction Map */}
           <div className="rounded-2xl bg-white p-6 ring-1 ring-[#EDEFF2] shadow-sm">
@@ -146,7 +146,7 @@ export const AboutPage: React.FC = () => {
 
       {/* Awards & Achievements + Staff Cadre */}
       <section className="bg-heritage-wash border-t border-[#E8DACB] py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <div className="site-container grid grid-cols-1 gap-10 lg:grid-cols-12">
           {/* Achievements */}
           <div className="lg:col-span-7">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#714508] mb-2">

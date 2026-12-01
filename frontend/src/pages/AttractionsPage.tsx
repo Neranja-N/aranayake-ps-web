@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Mountain, Calendar, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -16,7 +16,7 @@ export const AttractionsPage: React.FC = () => {
         breadcrumbCurrent={t('navAttractions')}
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-10">
+      <section className="site-container py-14 space-y-10">
         {attractions.map((place, idx) => (
           <article
             key={place.id}

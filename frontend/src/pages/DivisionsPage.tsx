@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   Droplets,
@@ -37,7 +37,7 @@ export const DivisionsPage: React.FC = () => {
 
       {/* Sticky Quick Jump Pills */}
       <div className="border-b border-[#EDEFF2] bg-white/90 backdrop-blur-xs sticky top-[104px] z-30">
-        <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3 sm:px-6 lg:px-8">
+        <div className="site-container flex gap-2 overflow-x-auto py-3">
           {divisions.map((d) => (
             <a
               key={d.id}
@@ -50,7 +50,7 @@ export const DivisionsPage: React.FC = () => {
         </div>
       </div>
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-10">
+      <section className="site-container py-14 space-y-10">
         {divisions.map((div) => {
           const Icon = ICONS[div.icon];
           const relatedServices = citizenServices.filter((s) => s.divisionSlug === div.slug);

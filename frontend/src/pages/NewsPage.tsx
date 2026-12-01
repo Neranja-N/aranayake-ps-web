@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Calendar, ArrowRight, Newspaper } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -50,7 +50,7 @@ export const NewsPage: React.FC = () => {
         breadcrumbCurrent={t('navNews')}
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="site-container py-12">
         {/* Category Filters & Search */}
         <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap gap-2">

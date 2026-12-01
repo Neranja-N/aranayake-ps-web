@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  /* Preserved Aranayake PS Brand Palette — Gold, Heritage Bronze & Slate Ink */
+  /* Preserved Aranayake PS Brand Palette — Gold, Heritage Bronze & Modern Slate Ink */
+  --color-gold-300: #ffe473;
   --color-gold-400: #ffd83d;
   --color-gold-500: #ffcd05;
   --color-gold-600: #f7b500;
@@ -18,14 +19,15 @@
   --color-sand-100: #f6efe7;
   --color-sand-200: #e8dacb;
 
+  --color-ink-950: #090c0e;
   --color-ink-900: #111518;
-  --color-ink-800: #20282e;
+  --color-ink-800: #1c2329;
   --color-ink-700: #2e3840;
   --color-ink-600: #525c65;
   --color-ink-500: #687279;
-  --color-ink-200: #edeff2;
-  --color-ink-100: #f4f6f8;
-  --color-ink-50: #f9fafb;
+  --color-ink-200: #e6eaef;
+  --color-ink-100: #f2f4f7;
+  --color-ink-50: #f8fafc;
 
   --font-sinhala: "Noto Sans Sinhala", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sinhala-display: "Abhaya Libre", "Noto Sans Sinhala", serif;
@@ -64,28 +66,55 @@
   }
 }
 
-/* Warm parchment gradient modernized from legacy site header */
+/* Modern widescreen fluid container (1440px standard with generous breathing room) */
+.site-container {
+  width: 100%;
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .site-container {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-container {
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+}
+
+/* Warm parchment gradient modernized from legacy brand identity */
 .bg-heritage-wash {
-  background: linear-gradient(135deg, #fdfcfb 0%, #f6efe7 55%, #f0e3d5 100%);
+  background: linear-gradient(135deg, #fdfcfb 0%, #f7f0e6 50%, #efe3d2 100%);
 }
 
-/* Subtle ceremonial gold hairline bar */
+/* Subtle dot-grid architectural surface */
+.bg-civic-grid {
+  background-image: radial-gradient(rgba(113, 69, 8, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Ceremonial gold gradient bar */
 .gold-accent-bar {
-  background: linear-gradient(90deg, #714508 0%, #ffcd05 50%, #f7b500 100%);
+  background: linear-gradient(90deg, #5a3706 0%, #ffcd05 45%, #f7b500 75%, #714508 100%);
 }
 
-/* Smooth fade-in animation */
-@keyframes fadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Premium glass card effect */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
-.animate-fade-up {
-  animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+.glass-dark {
+  background: rgba(17, 21, 24, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }

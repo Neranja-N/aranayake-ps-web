@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Download, Phone, Mail, Scale, ShieldCheck, Building } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -27,7 +27,7 @@ export const RtiPage: React.FC = () => {
         breadcrumbCurrent={t('navRti')}
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-10">
+      <section className="site-container py-14 space-y-10">
         {/* Download RTI-01 CTA Banner */}
         <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-[#111518] p-8 text-white md:flex-row md:items-center">
           <div className="max-w-2xl">

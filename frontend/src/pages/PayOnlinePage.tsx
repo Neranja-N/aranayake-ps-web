@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   CreditCard,
   Store,
@@ -67,7 +67,7 @@ export const PayOnlinePage: React.FC = () => {
         breadcrumbCurrent={t('payOnline')}
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-10">
+      <section className="site-container py-14 space-y-10">
         {/* Security Assurance Notice */}
         <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-5 ring-1 ring-emerald-200 text-emerald-950">
           <ShieldCheck className="h-5 w-5 mt-0.5 shrink-0 text-emerald-700" />

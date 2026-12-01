@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   MapPin,
   Phone,
@@ -74,7 +74,7 @@ export const ContactPage: React.FC = () => {
         breadcrumbCurrent={t('navContact')}
       />
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-12">
+      <section className="site-container py-14 space-y-12">
         {/* Contact Info Cards */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {contactCards.map((card, idx) => {

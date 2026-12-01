@@ -20,6 +20,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom', 'lucide-react'],
+          motion: ['framer-motion'],
         },
       },
     },
