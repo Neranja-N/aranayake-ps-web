@@ -1,0 +1,304 @@
+import type { AdminUser, NewsCategory, NewsPost } from '../types';
+import { seedNewsPosts } from '../data/seedNews';
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
+const DEMO_STORAGE_KEY = 'aps_local_demo_news_v1';
+
+let csrfTokenCache = '';
+let isDemoFallback = false;
+
+function readCookie(name: string): string {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function getCsrfToken(): string {
+  return csrfTokenCache || readCookie('aps_csrf_token');
+}
+
+function getDemoPosts(): NewsPost[] {
+  try {
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as NewsPost[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback
+  }
+  return seedNewsPosts;
+}
+
+function saveDemoPosts(posts: NewsPost[]): void {
+  try {
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(posts));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function isRunningInDemoMode(): boolean {
+  return isDemoFallback;
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers || {});
+  const method = (init.method || 'GET').toUpperCase();
+
+  if (method !== 'GET' && method !== 'HEAD') {
+    const csrf = getCsrfToken();
+    if (csrf) headers.set('X-CSRF-Token', csrf);
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers,
+  });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('NON_JSON_RESPONSE');
+  }
+
+  const data = (await res.json()) as T & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+
+  return data;
+}
+
+export interface NewsListResponse {
+  items: NewsPost[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  source: 'api' | 'demo';
+}
+
+export async function fetchPublicNews(params?: {
+  category?: NewsCategory | '';
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<NewsListResponse> {
+  const qs = new URLSearchParams();
+  if (params?.category) qs.set('category', params.category);
+  if (params?.search) qs.set('search', params.search);
+  if (params?.page) qs.set('page', String(params.page));
+  if (params?.limit) qs.set('limit', String(params.limit));
+
+  try {
+    const data = await apiFetch<{
+      items: NewsPost[];
+      pagination: NewsListResponse['pagination'];
+    }>(`/news${qs.toString() ? `?${qs.toString()}` : ''}`);
+    isDemoFallback = false;
+    return { ...data, source: 'api' };
+  } catch {
+    // Graceful local development preview when PHP/MySQL API is not started locally
+    isDemoFallback = true;
+    const all = getDemoPosts().filter((p) => p.status === 'published');
+    const filtered = all.filter((p) => {
+      const catOk = !params?.category || p.category === params.category;
+      const q = (params?.search || '').trim().toLowerCase();
+      const qOk =
+        !q ||
+        p.title_si.toLowerCase().includes(q) ||
+        p.title_en.toLowerCase().includes(q) ||
+        p.title_ta.toLowerCase().includes(q) ||
+        p.excerpt_si.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+    const limit = params?.limit || 12;
+    const page = params?.page || 1;
+    const start = (page - 1) * limit;
+    return {
+      items: filtered.slice(start, start + limit),
+      pagination: {
+        page,
+        limit,
+        total: filtered.length,
+        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+      },
+      source: 'demo',
+    };
+  }
+}
+
+export async function fetchPublicNewsBySlug(slug: string): Promise<NewsPost | null> {
+  try {
+    const data = await apiFetch<{ item: NewsPost }>(`/news/${encodeURIComponent(slug)}`);
+    isDemoFallback = false;
+    return data.item;
+  } catch {
+    isDemoFallback = true;
+    const found = getDemoPosts().find((p) => p.slug === slug && p.status === 'published');
+    return found || null;
+  }
+}
+
+// ============================================================================
+// Staff Authentication & Protected Admin News Management
+// ============================================================================
+
+export async function loginAdmin(
+  username: string,
+  password: string
+): Promise<{ user: AdminUser; mode: 'api' | 'demo' }> {
+  try {
+    const data = await apiFetch<{ user: AdminUser; csrfToken: string }>('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    csrfTokenCache = data.csrfToken;
+    isDemoFallback = false;
+    return { user: data.user, mode: 'api' };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    // Only offer offline demo mode if the PHP backend is genuinely unreachable (dev preview)
+    if (msg === 'NON_JSON_RESPONSE' || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+      if (username === 'demo' && password === 'demo1234') {
+        isDemoFallback = true;
+        return {
+          user: {
+            id: 1,
+            username: 'demo',
+            full_name: 'Local Preview Editor',
+            email: 'aranayakeps@gmail.com',
+            role: 'admin',
+          },
+          mode: 'demo',
+        };
+      }
+      throw new Error(
+        'Live Hostinger PHP/MySQL API not detected locally. For offline UI preview, sign in with username "demo" and password "demo1234".'
+      );
+    }
+    throw err;
+  }
+}
+
+export async function fetchCurrentAdmin(): Promise<AdminUser | null> {
+  try {
+    const data = await apiFetch<{ user: AdminUser; csrfToken: string }>('/auth/me');
+    csrfTokenCache = data.csrfToken;
+    isDemoFallback = false;
+    return data.user;
+  } catch {
+    return null;
+  }
+}
+
+export async function logoutAdmin(): Promise<void> {
+  if (isDemoFallback) return;
+  try {
+    await apiFetch('/auth/logout', { method: 'POST' });
+  } catch {
+    // ignore
+  }
+  csrfTokenCache = '';
+}
+
+export async function fetchAdminNews(): Promise<NewsPost[]> {
+  if (isDemoFallback) {
+    return getDemoPosts();
+  }
+  const data = await apiFetch<{ items: NewsPost[] }>('/admin/news');
+  return data.items;
+}
+
+export interface NewsPayload {
+  slug?: string;
+  category: NewsCategory;
+  title_si: string;
+  title_en: string;
+  title_ta: string;
+  excerpt_si: string;
+  excerpt_en: string;
+  excerpt_ta: string;
+  content_si: string;
+  content_en: string;
+  content_ta: string;
+  cover_image: string;
+  is_featured: boolean;
+  status: 'draft' | 'published';
+  published_at?: string;
+}
+
+export async function createNewsPost(payload: NewsPayload): Promise<{ id: number; slug: string }> {
+  if (isDemoFallback) {
+    const posts = getDemoPosts();
+    const newId = Math.max(200, ...posts.map((p) => p.id)) + 1;
+    const slug =
+      payload.slug?.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-') ||
+      `news-${Date.now().toString(36)}`;
+    const newPost: NewsPost = {
+      id: newId,
+      slug,
+      ...payload,
+      cover_image: payload.cover_image || '/assets/images/news-supplier-notice.jpg',
+      published_at: payload.status === 'published' ? new Date().toISOString() : null,
+      author_name: 'Local Preview Editor',
+    };
+    saveDemoPosts([newPost, ...posts]);
+    return { id: newId, slug };
+  }
+
+  return apiFetch<{ id: number; slug: string }>('/admin/news', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateNewsPost(id: number, payload: NewsPayload): Promise<void> {
+  if (isDemoFallback) {
+    const posts = getDemoPosts().map((p) =>
+      p.id === id
+        ? {
+            ...p,
+            ...payload,
+            cover_image: payload.cover_image || p.cover_image,
+            published_at:
+              payload.status === 'published' ? p.published_at || new Date().toISOString() : null,
+          }
+        : p
+    );
+    saveDemoPosts(posts);
+    return;
+  }
+
+  await apiFetch(`/admin/news/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteNewsPost(id: number): Promise<void> {
+  if (isDemoFallback) {
+    saveDemoPosts(getDemoPosts().filter((p) => p.id !== id));
+    return;
+  }
+
+  await apiFetch(`/admin/news/${id}`, { method: 'DELETE' });
+}
+
+export async function uploadNewsImage(file: File): Promise<string> {
+  if (isDemoFallback) {
+    return '/assets/images/news-dippitiya-market.jpg';
+  }
+  const form = new FormData();
+  form.append('image', file);
+  const data = await apiFetch<{ url: string }>('/admin/upload', {
+    method: 'POST',
+    body: form,
+  });
+  return data.url;
+}

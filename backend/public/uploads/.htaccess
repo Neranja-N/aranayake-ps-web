@@ -1,0 +1,16 @@
+# ============================================================================
+# CRITICAL SECURITY: Prevent ANY script execution inside uploaded media folder
+# ============================================================================
+Options -Indexes -ExecCGI
+
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phar|pl|py|jsp|asp|sh|cgi|svg|html|htm)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>

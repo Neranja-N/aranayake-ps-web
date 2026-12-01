@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  /* Preserved Aranayake PS Brand Palette — Gold, Heritage Bronze & Slate Ink */
+  --color-gold-400: #ffd83d;
+  --color-gold-500: #ffcd05;
+  --color-gold-600: #f7b500;
+  --color-gold-700: #d99b00;
+
+  --color-bronze-50: #fdf8ee;
+  --color-bronze-100: #f8ebd2;
+  --color-bronze-600: #8c580c;
+  --color-bronze-700: #714508;
+  --color-bronze-800: #5a3706;
+  --color-bronze-900: #482c04;
+
+  --color-sand-50: #fdfcfb;
+  --color-sand-100: #f6efe7;
+  --color-sand-200: #e8dacb;
+
+  --color-ink-900: #111518;
+  --color-ink-800: #20282e;
+  --color-ink-700: #2e3840;
+  --color-ink-600: #525c65;
+  --color-ink-500: #687279;
+  --color-ink-200: #edeff2;
+  --color-ink-100: #f4f6f8;
+  --color-ink-50: #f9fafb;
+
+  --font-sinhala: "Noto Sans Sinhala", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sinhala-display: "Abhaya Libre", "Noto Sans Sinhala", serif;
+  --font-tamil: "Noto Sans Tamil", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-latin: "Plus Jakarta Sans", "Noto Sans Sinhala", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sinhala);
+  }
+
+  html[lang="si"] body {
+    font-family: var(--font-sinhala);
+    line-height: 1.75;
+    letter-spacing: 0.005em;
+  }
+
+  html[lang="ta"] body {
+    font-family: var(--font-tamil);
+    line-height: 1.75;
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-latin);
+    line-height: 1.65;
+  }
+
+  .font-ceremonial {
+    font-family: var(--font-sinhala-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Warm parchment gradient modernized from legacy site header */
+.bg-heritage-wash {
+  background: linear-gradient(135deg, #fdfcfb 0%, #f6efe7 55%, #f0e3d5 100%);
+}
+
+/* Subtle ceremonial gold hairline bar */
+.gold-accent-bar {
+  background: linear-gradient(90deg, #714508 0%, #ffcd05 50%, #f7b500 100%);
+}
+
+/* Smooth fade-in animation */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

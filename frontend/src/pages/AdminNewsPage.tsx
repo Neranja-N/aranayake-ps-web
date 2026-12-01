@@ -1,0 +1,628 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ShieldCheck,
+  Lock,
+  Plus,
+  Pencil,
+  Trash2,
+  LogOut,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  createNewsPost,
+  deleteNewsPost,
+  fetchAdminNews,
+  fetchCurrentAdmin,
+  isRunningInDemoMode,
+  loginAdmin,
+  logoutAdmin,
+  updateNewsPost,
+  uploadNewsImage,
+  type NewsPayload,
+} from '../services/newsApi';
+import type { AdminUser, NewsCategory, NewsPost } from '../types';
+import { CategoryBadge } from '../components/ui/CategoryBadge';
+
+const EMPTY_FORM: NewsPayload = {
+  slug: '',
+  category: 'news',
+  title_si: '',
+  title_en: '',
+  title_ta: '',
+  excerpt_si: '',
+  excerpt_en: '',
+  excerpt_ta: '',
+  content_si: '',
+  content_en: '',
+  content_ta: '',
+  cover_image: '/assets/images/news-supplier-notice.jpg',
+  is_featured: false,
+  status: 'published',
+  published_at: new Date().toISOString().slice(0, 10),
+};
+
+export const AdminNewsPage: React.FC = () => {
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+
+  const [posts, setPosts] = useState<NewsPost[]>([]);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [showEditor, setShowEditor] = useState(false);
+  const [editorLangTab, setEditorLangTab] = useState<'si' | 'en' | 'ta'>('si');
+  const [form, setForm] = useState<NewsPayload>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+
+  useEffect(() => {
+    fetchCurrentAdmin()
+      .then((u) => {
+        if (u) {
+          setUser(u);
+          return fetchAdminNews().then(setPosts);
+        }
+      })
+      .finally(() => setCheckingAuth(false));
+  }, []);
+
+  const refreshPosts = async () => {
+    const items = await fetchAdminNews();
+    setPosts(items);
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setSigningIn(true);
+    try {
+      const res = await loginAdmin(username.trim(), password);
+      setUser(res.user);
+      setPassword('');
+      await refreshPosts();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    setUser(null);
+    setPosts([]);
+    setShowEditor(false);
+  };
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ ...EMPTY_FORM, published_at: new Date().toISOString().slice(0, 10) });
+    setEditorLangTab('si');
+    setFeedback(null);
+    setShowEditor(true);
+  };
+
+  const openEdit = (post: NewsPost) => {
+    setEditingId(post.id);
+    setForm({
+      slug: post.slug,
+      category: post.category,
+      title_si: post.title_si,
+      title_en: post.title_en || '',
+      title_ta: post.title_ta || '',
+      excerpt_si: post.excerpt_si || '',
+      excerpt_en: post.excerpt_en || '',
+      excerpt_ta: post.excerpt_ta || '',
+      content_si: post.content_si || '',
+      content_en: post.content_en || '',
+      content_ta: post.content_ta || '',
+      cover_image: post.cover_image || '/assets/images/news-supplier-notice.jpg',
+      is_featured: Boolean(post.is_featured),
+      status: post.status,
+      published_at: post.published_at ? post.published_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    });
+    setEditorLangTab('si');
+    setFeedback(null);
+    setShowEditor(true);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setFeedback(null);
+    try {
+      const url = await uploadNewsImage(file);
+      setForm((prev) => ({ ...prev, cover_image: url }));
+      setFeedback({ type: 'ok', msg: 'Image verified & uploaded safely.' });
+    } catch (err) {
+      setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Image upload failed.' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      if (editingId) {
+        await updateNewsPost(editingId, form);
+        setFeedback({ type: 'ok', msg: 'ප්‍රවෘත්තිය සාර්ථකව යාවත්කාලීන කරන ලදී / News post updated.' });
+      } else {
+        await createNewsPost(form);
+        setFeedback({ type: 'ok', msg: 'නව ප්‍රවෘත්තිය සාර්ථකව ප්‍රකාශයට පත් කරන ලදී / News post published.' });
+      }
+      await refreshPosts();
+      setShowEditor(false);
+    } catch (err) {
+      setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Save failed.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('මෙම ප්‍රවෘත්තිය මකා දැමීමට ඔබට විශ්වාසද? / Delete this post permanently?')) {
+      return;
+    }
+    try {
+      await deleteNewsPost(id);
+      await refreshPosts();
+      setFeedback({ type: 'ok', msg: 'News post deleted.' });
+    } catch (err) {
+      setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Delete failed.' });
+    }
+  };
+
+  if (checkingAuth) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center text-sm text-[#525C65]">
+        Checking secure staff session...
+      </div>
+    );
+  }
+
+  // LOGIN VIEW
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <div className="rounded-3xl bg-white p-8 shadow-lg ring-1 ring-[#EDEFF2]">
+          <div className="mb-6 flex flex-col items-center text-center">
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#111518] text-[#FFCD05] mb-3">
+              <Lock className="h-6 w-6" />
+            </div>
+            <h1 className="text-xl font-extrabold text-[#111518]">
+              කාර්ය මණ්ඩල ප්‍රවෘත්ති පාලන පුවරුව
+            </h1>
+            <p className="mt-1 text-xs text-[#525C65]">
+              Aranayake PS Staff News CMS — Protected by Parameterized PDO + HttpOnly JWT + CSRF
+            </p>
+          </div>
+
+          {authError && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl bg-red-50 p-3.5 text-xs font-medium text-red-900 ring-1 ring-red-200">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1.5">Username</label>
+              <input
+                required
+                type="text"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1.5">Password</label>
+              <input
+                required
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full rounded-xl bg-[#FFCD05] py-3 text-sm font-bold text-[#111518] hover:bg-[#F7B500] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              {signingIn ? 'Verifying...' : 'Sign In to News Portal'}
+            </button>
+          </form>
+
+          <div className="mt-6 rounded-xl bg-[#FDF8EE] p-3.5 text-[11px] text-[#714508] leading-relaxed">
+            <strong>Local Preview Tip:</strong> When testing locally without Hostinger PHP/MySQL running, sign in with <code>demo</code> / <code>demo1234</code>. On live Hostinger hosting, only real Argon2id MySQL accounts are accepted.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // AUTHENTICATED NEWS CMS DASHBOARD
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      {/* Header Bar */}
+      <div className="mb-8 flex flex-col gap-4 rounded-2xl bg-[#111518] p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FFCD05]">
+            <ShieldCheck className="h-4 w-4" />
+            {isRunningInDemoMode()
+              ? 'Local Offline Preview Mode (Browser Storage)'
+              : 'Connected to Hardened Hostinger MySQL API'}
+          </div>
+          <h1 className="mt-1 text-xl font-extrabold">
+            ප්‍රවෘත්ති කළමනාකරණ පුවරුව — News CMS
+          </h1>
+          <p className="text-xs text-white/70">
+            Signed in as {user.full_name} ({user.username})
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFCD05] px-4 py-2.5 text-xs font-bold text-[#111518] hover:bg-[#F7B500] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          className={`mb-6 flex items-center gap-2 rounded-xl p-4 text-xs font-bold ring-1 ${
+            feedback.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+              : 'bg-red-50 text-red-900 ring-red-200'
+          }`}
+        >
+          {feedback.type === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+          <span>{feedback.msg}</span>
+        </div>
+      )}
+
+      {/* Create / Edit Post Form */}
+      {showEditor && (
+        <form
+          onSubmit={handleSave}
+          className="mb-10 rounded-3xl bg-white p-6 sm:p-8 shadow-md ring-1 ring-[#FFCD05]"
+        >
+          <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#EDEFF2]">
+            <h2 className="text-lg font-extrabold text-[#111518]">
+              {editingId ? 'Edit News Post' : 'Create New News / Notice Post'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowEditor(false)}
+              className="text-xs font-bold text-[#687279] hover:text-[#111518] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4 mb-6">
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">Category</label>
+              <select
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value as NewsCategory })}
+                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+              >
+                <option value="news">ප්‍රවෘත්ති (News)</option>
+                <option value="notice">නිවේදන (Notice)</option>
+                <option value="tender">ටෙන්ඩර් (Tender)</option>
+                <option value="project">ව්‍යාපෘති (Project)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">Status</label>
+              <select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'published' })}
+                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+              >
+                <option value="published">Published (Live)</option>
+                <option value="draft">Draft (Hidden)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">Publish Date</label>
+              <input
+                type="date"
+                value={form.published_at || ''}
+                onChange={(e) => setForm({ ...form, published_at: e.target.value })}
+                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">URL Slug (English)</label>
+              <input
+                type="text"
+                placeholder="e.g. new-road-project-2026"
+                value={form.slug || ''}
+                onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Language Tabs for Trilingual Authoring */}
+          <div className="mb-4 flex items-center gap-2 border-b border-[#EDEFF2] pb-3">
+            {(['si', 'en', 'ta'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setEditorLangTab(code)}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
+                  editorLangTab === code
+                    ? 'bg-[#111518] text-[#FFCD05]'
+                    : 'bg-[#F9FAFB] text-[#525C65] hover:bg-[#FDF8EE]'
+                }`}
+              >
+                {code === 'si' ? 'සිංහල (Required)' : code === 'en' ? 'English (Optional)' : 'தமிழ் (Optional)'}
+              </button>
+            ))}
+          </div>
+
+          {editorLangTab === 'si' && (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">සිංහල සිරස්තලය (Title SI) *</label>
+                <input
+                  required
+                  type="text"
+                  maxLength={240}
+                  value={form.title_si}
+                  onChange={(e) => setForm({ ...form, title_si: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">කෙටි සාරාංශය (Excerpt SI)</label>
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={form.excerpt_si}
+                  onChange={(e) => setForm({ ...form, excerpt_si: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">සම්පූර්ණ විස්තරය (Content SI) *</label>
+                <textarea
+                  required
+                  rows={6}
+                  value={form.content_si}
+                  onChange={(e) => setForm({ ...form, content_si: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {editorLangTab === 'en' && (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">English Title</label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={form.title_en}
+                  onChange={(e) => setForm({ ...form, title_en: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">English Excerpt</label>
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={form.excerpt_en}
+                  onChange={(e) => setForm({ ...form, excerpt_en: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">English Content</label>
+                <textarea
+                  rows={6}
+                  value={form.content_en}
+                  onChange={(e) => setForm({ ...form, content_en: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {editorLangTab === 'ta' && (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">தமிழ் தலைப்பு (Tamil Title)</label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={form.title_ta}
+                  onChange={(e) => setForm({ ...form, title_ta: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">சுருக்கம் (Tamil Excerpt)</label>
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={form.excerpt_ta}
+                  onChange={(e) => setForm({ ...form, excerpt_ta: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#2E3840] mb-1">முழு விபரம் (Tamil Content)</label>
+                <textarea
+                  rows={6}
+                  value={form.content_ta}
+                  onChange={(e) => setForm({ ...form, content_ta: e.target.value })}
+                  className="w-full rounded-xl border border-[#EDEFF2] bg-[#F9FAFB] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Cover Image Upload */}
+          <div className="mt-6 flex flex-col gap-4 rounded-2xl bg-[#F9FAFB] p-4 ring-1 ring-[#EDEFF2] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              {form.cover_image && (
+                <img
+                  src={form.cover_image}
+                  alt="Cover preview"
+                  className="h-14 w-20 rounded-lg object-cover ring-1 ring-[#EDEFF2]"
+                />
+              )}
+              <div>
+                <div className="text-xs font-bold text-[#111518]">Cover Image (JPEG / PNG / WebP, max 5 MB)</div>
+                <div className="text-[11px] text-[#687279]">{form.cover_image}</div>
+              </div>
+            </div>
+            <label className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#111518] ring-1 ring-[#EDEFF2] hover:bg-[#FDF8EE] cursor-pointer">
+              <Upload className="h-4 w-4 text-[#714508]" />
+              <span>{uploading ? 'Uploading...' : 'Upload New Image'}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="mt-6 flex items-center justify-between">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[#2E3840] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.is_featured}
+                onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
+                className="h-4 w-4 rounded border-[#EDEFF2] accent-[#714508]"
+              />
+              Feature this post at top of Home Page
+            </label>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-[#FFCD05] px-6 py-3 text-sm font-bold text-[#111518] hover:bg-[#F7B500] disabled:opacity-60 cursor-pointer"
+            >
+              {saving ? 'Saving...' : editingId ? 'Update News Post' : 'Publish News Post'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* News Posts Management Table */}
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#EDEFF2]">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#F9FAFB] border-b border-[#EDEFF2] text-xs text-[#525C65]">
+              <tr>
+                <th className="px-5 py-3.5 font-bold">Title (Sinhala / English)</th>
+                <th className="px-5 py-3.5 font-bold">Category</th>
+                <th className="px-5 py-3.5 font-bold">Status</th>
+                <th className="px-5 py-3.5 font-bold">Date</th>
+                <th className="px-5 py-3.5 text-right font-bold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EDEFF2]">
+              {posts.map((post) => (
+                <tr key={post.id} className="hover:bg-[#FDFCFB]">
+                  <td className="px-5 py-4">
+                    <div className="font-bold text-[#111518] line-clamp-1">{post.title_si}</div>
+                    {post.title_en && (
+                      <div className="text-xs text-[#687279] line-clamp-1">{post.title_en}</div>
+                    )}
+                  </td>
+                  <td className="px-5 py-4">
+                    <CategoryBadge category={post.category} />
+                  </td>
+                  <td className="px-5 py-4">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        post.status === 'published'
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {post.status}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-xs text-[#687279] tabular-nums">
+                    {post.published_at ? post.published_at.slice(0, 10) : '—'}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center justify-end gap-2">
+                      {post.status === 'published' && (
+                        <Link
+                          to={`/news/${post.slug}`}
+                          className="rounded-lg p-2 text-[#525C65] hover:bg-[#F9FAFB] hover:text-[#111518]"
+                          title="View live"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEdit(post)}
+                        className="rounded-lg p-2 text-[#714508] hover:bg-[#FDF8EE] cursor-pointer"
+                        title="Edit"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(post.id)}
+                        className="rounded-lg p-2 text-red-600 hover:bg-red-50 cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

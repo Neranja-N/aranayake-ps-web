@@ -1,0 +1,98 @@
+import type { LocalizedText } from '../types';
+
+export const uiTranslations = {
+  siteName: {
+    si: 'අරණායක ප්‍රාදේශීය සභාව',
+    en: 'Aranayake Pradeshiya Sabha',
+    ta: 'அரநாயக்க பிரதேச சபை',
+  },
+  siteProvince: {
+    si: 'සබරගමුව පළාත • කෑගල්ල දිස්ත්‍රික්කය',
+    en: 'Sabaragamuwa Province • Kegalle District',
+    ta: 'சபரகமுவ மாகாணம் • கேகாலை மாவட்டம்',
+  },
+  officialPortalBadge: {
+    si: 'ශ්‍රී ලංකා ප්‍රජාතාන්ත්‍රික සමාජවාදී ජනරජයේ නිල පළාත් පාලන වෙබ් අඩවිය',
+    en: 'Official Local Government Web Portal of Sri Lanka',
+    ta: 'இலங்கை அரசாங்கத்தின் உத்தியோகபூர்வ உள்ளூராட்சி இணையதளம்',
+  },
+  navHome: { si: 'මුල් පිටුව', en: 'Home', ta: 'முகப்பு' },
+  navAbout: { si: 'අප ගැන', en: 'About', ta: 'எம்மைப் பற்றி' },
+  navServices: { si: 'සේවාවන්', en: 'Services', ta: 'சேவைகள்' },
+  navDivisions: { si: 'අංශ', en: 'Divisions', ta: 'பிரிவுகள்' },
+  navNews: { si: 'ප්‍රවෘත්ති', en: 'News', ta: 'செய்திகள்' },
+  navDownloads: { si: 'ලේඛන', en: 'Downloads', ta: 'பதிவிறக்கங்கள்' },
+  navRti: { si: 'තොරතුරු අයිතිය (RTI)', en: 'RTI', ta: 'தகவல் அறியும் உரிமை' },
+  navAttractions: { si: 'සංචාරක ස්ථාන', en: 'Explore', ta: 'சுற்றுலா' },
+  navContact: { si: 'සම්බන්ධ වන්න', en: 'Contact', ta: 'தொடர்பு' },
+  payOnline: { si: 'මාර්ගගත ගෙවීම්', en: 'Pay Online', ta: 'இணையவழி கட்டணம்' },
+  staffPortal: { si: 'කාර්ය මණ්ඩල පිවිසුම', en: 'Staff News Portal', ta: 'பணியாளர் நுழைவு' },
+  officeHoursLabel: { si: 'කාර්යාල වේලාව', en: 'Office Hours', ta: 'அலுவலக நேரம்' },
+  officeHoursValue: {
+    si: 'සඳුදා – සිකුරාදා: පෙ.ව. 8.30 – ප.ව. 4.15',
+    en: 'Mon – Fri: 8:30 AM – 4:15 PM',
+    ta: 'திங்கள் – வெள்ளி: காலை 8.30 – மாலை 4.15',
+  },
+  heroTitle: {
+    si: 'ගුණාත්මක සේවාවක් තුළින් අභිමානවත් බල ප්‍රදේශයක්',
+    en: 'A Proud Local Authority Through Quality Public Service',
+    ta: 'தரமான பொதுச் சேவையின் ஊடாக பெருமைமிகு பிரதேசம்',
+  },
+  heroSubtitle: {
+    si: 'අරණායක ප්‍රාදේශීය සභාවේ පුරවැසි සේවා, බලපත්‍ර අයදුම්පත්‍ර, මාර්ගගත ගෙවීම් සහ නවතම නිවේදන සඳහා වේගවත් හා විනිවිදභාවයෙන් යුත් ඩිජිටල් ප්‍රවේශය.',
+    en: 'Fast, transparent digital access to Aranayake Pradeshiya Sabha citizen services, permit applications, 24x7 online payments, and official public notices.',
+    ta: 'அரநாயக்க பிரதேச சபையின் பொதுமக்கள் சேவைகள், அனுமதிப்பத்திரங்கள், 24x7 இணையவழி கட்டணங்கள் மற்றும் உத்தியோகபூர்வ அறிவிப்புகளுக்கான விரைவான டிஜிட்டல் தளம்.',
+  },
+  searchPlaceholder: {
+    si: 'ඔබට අවශ්‍ය සේවාව හෝ අයදුම්පත සොයන්න (උදා: වරිපනම්, වෙළඳ බලපත්‍ර, ගොඩනැගිලි)...',
+    en: 'Search citizen services or forms (e.g. assessment tax, trade license, building)...',
+    ta: 'சேவைகள் அல்லது விண்ணப்பங்களைத் தேடுங்கள் (எ.கா: வரி, வர்த்தக அனுமதி)...',
+  },
+  searchButton: { si: 'සොයන්න', en: 'Search', ta: 'தேடு' },
+  quickServicesTitle: { si: 'ක්ෂණික පුරවැසි ප්‍රවේශය', en: 'Quick Citizen Access', ta: 'விரைவு பொதுமக்கள் சேவைகள்' },
+  divisionsTitle: { si: 'අපගේ ප්‍රධාන අංශ', en: 'Council Divisions', ta: 'சபையின் முக்கிய பிரிவுகள்' },
+  divisionsSubtitle: {
+    si: 'අරණායක ප්‍රාදේශීය සභාවේ පරිපාලන හා සංවර්ධන කටයුතු මෙහෙයවන ප්‍රධාන අංශ පහ',
+    en: 'Five specialized administrative divisions delivering public utilities, revenue, development, governance, and financial accountability.',
+    ta: 'பொதுப் பயன்பாடுகள், வருமானம், அபிவிருத்தி, நிருவாகம் மற்றும் கணக்குகளை இயக்கும் ஐந்து பிரிவுகள்.',
+  },
+  latestNewsTitle: { si: 'නවතම ප්‍රවෘත්ති සහ නිවේදන', en: 'Latest News & Public Notices', ta: 'சமீபத்திய செய்திகள் & அறிவிப்புகள்' },
+  latestNewsSubtitle: {
+    si: 'සභාවේ සංවර්ධන ව්‍යාපෘති, ප්‍රජා වැඩසටහන්, ටෙන්ඩර් කැඳවීම් සහ වැදගත් නිවේදන',
+    en: 'Official updates on community initiatives, development projects, tender notices, and public announcements.',
+    ta: 'சமூக திட்டங்கள், அபிவிருத்தி பணிகள், கேள்விப்பத்திரங்கள் மற்றும் முக்கிய அறிவிப்புகள்.',
+  },
+  viewAll: { si: 'සියල්ල බලන්න', en: 'View All', ta: 'அனைத்தையும் காண்க' },
+  readMore: { si: 'වැඩිදුර කියවන්න', en: 'Read More', ta: 'மேலும் வாசிக்க' },
+  downloadPdf: { si: 'PDF බාගත කරන්න', en: 'Download PDF', ta: 'PDF பதிவிறக்கம்' },
+  leadershipTitle: { si: 'නායකත්වය සහ ආයතනික දැක්ම', en: 'Leadership & Institutional Mandate', ta: 'தலைமைத்துவம் மற்றும் நோக்கம்' },
+  visionLabel: { si: 'අපගේ දැක්ම', en: 'Our Vision', ta: 'எமது தொலைநோக்கு' },
+  missionLabel: { si: 'අපගේ මෙහෙවර', en: 'Our Mission', ta: 'எமது பணிக்கூற்று' },
+  discoverTitle: { si: 'අරණායක සංචාරක හා සංස්කෘතික උරුමය', en: 'Discover Aranayake Heritage & Nature', ta: 'அரநாயக்க சுற்றுலா மற்றும் பாரம்பரியம்' },
+  discoverSubtitle: {
+    si: 'බතලේගල, අසුපිනි ඇල්ල, දෙවනගල සහ සාලාව රජමහා විහාරය ඇතුළු සුන්දර උරුමයන්',
+    en: 'Explore iconic mountain peaks, waterfalls, sacred Buddhist heritage sites, and tranquil forest sanctuaries.',
+    ta: 'பத்தலேகல, அசுபினி அருவி, தேவனகல மற்றும் வரலாற்றுச் சிறப்புமிக்க இடங்களைக் கண்டறியுங்கள்.',
+  },
+  catAll: { si: 'සියල්ල', en: 'All', ta: 'அனைத்தும்' },
+  catNews: { si: 'ප්‍රවෘත්ති', en: 'News', ta: 'செய்திகள்' },
+  catNotice: { si: 'නිවේදන', en: 'Notices', ta: 'அறிவிப்புகள்' },
+  catTender: { si: 'ටෙන්ඩර්', en: 'Tenders', ta: 'கேள்விப்பத்திரங்கள்' },
+  catProject: { si: 'ව්‍යාපෘති', en: 'Projects', ta: 'திட்டங்கள்' },
+  backToNews: { si: 'ප්‍රවෘත්ති වෙත ආපසු', en: 'Back to News', ta: 'செய்திகளுக்குத் திரும்புக' },
+  footerUsefulLinks: { si: 'රාජ්‍ය ආයතන සබැඳි', en: 'Government Links', ta: 'அரச இணைய இணைப்புகள்' },
+  footerQuickLinks: { si: 'ප්‍රධාන පිටු', en: 'Portal Links', ta: 'முக்கிய பக்கங்கள்' },
+  footerContactTitle: { si: 'සම්බන්ධතා තොරතුරු', en: 'Contact Information', ta: 'தொடர்பு விபரங்கள்' },
+  copyrightText: {
+    si: '© 2026 අරණායක ප්‍රාදේශීය සභාව. සියලුම හිමිකම් ඇවිරිණි.',
+    en: '© 2026 Aranayake Pradeshiya Sabha. All rights reserved.',
+    ta: '© 2026 அரநாயக்க பிரதேச சபை. அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.',
+  },
+  noResults: {
+    si: 'ගැළපෙන තොරතුරු හමු නොවීය.',
+    en: 'No matching items found.',
+    ta: 'பொருத்தமான தகவல்கள் கிடைக்கவில்லை.',
+  },
+} satisfies Record<string, LocalizedText>;
+
+export type TranslationKey = keyof typeof uiTranslations;
