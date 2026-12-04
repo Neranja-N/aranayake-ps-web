@@ -4,16 +4,43 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../middleware/auth.php';
+require_once __DIR__ . '/../middleware/authorization.php';
 
 /**
- * Strictly parameterized News/Blog CRUD controller with Multi-Image Gallery & YouTube support.
- * All dynamic filters are validated against hardcoded allowlists.
+ * OWASP ASVS v5.0 Level 3 News/Blog Controller
+ *
+ * Enforces:
+ *  - Parameterized PDO queries (no SQL injection)
+ *  - Strict query-parameter & JSON-key allowlists (no mass assignment / parameter pollution)
+ *  - Function-level RBAC + object-level BOLA/IDOR ownership checks
+ *  - Global rate limiting on public & admin endpoints
  */
 final class NewsController
 {
     private const ALLOWED_CATEGORIES = ['news', 'notice', 'tender', 'project'];
     private const ALLOWED_STATUSES   = ['draft', 'published'];
     private const MAX_GALLERY_IMAGES = 10;
+
+    /** @var list<string> */
+    private const ALLOWED_PAYLOAD_KEYS = [
+        'slug',
+        'category',
+        'title_si',
+        'title_en',
+        'title_ta',
+        'excerpt_si',
+        'excerpt_en',
+        'excerpt_ta',
+        'content_si',
+        'content_en',
+        'content_ta',
+        'cover_image',
+        'gallery_images',
+        'youtube_url',
+        'is_featured',
+        'status',
+        'published_at',
+    ];
 
     /**
      * Normalizes a DB row so gallery_images is always a clean string[].
@@ -46,16 +73,24 @@ final class NewsController
      */
     public static function publicIndex(): never
     {
-        $page     = max(1, (int) ($_GET['page'] ?? 1));
-        $limit    = max(1, min(50, (int) ($_GET['limit'] ?? 12)));
-        $offset   = ($page - 1) * $limit;
+        Security::enforceRateLimit('public_news_list', 180, 60);
+        Security::assertAllowedQueryKeys(['category', 'search', 'page', 'limit']);
+
+        $page   = max(1, min(1000, (int) ($_GET['page'] ?? 1)));
+        $limit  = max(1, min(50, (int) ($_GET['limit'] ?? 12)));
+        $offset = ($page - 1) * $limit;
+
         $category = isset($_GET['category']) ? Security::cleanString((string) $_GET['category'], 20) : '';
-        $search   = isset($_GET['search']) ? Security::cleanString((string) $_GET['search'], 100) : '';
+        if ($category !== '' && !in_array($category, self::ALLOWED_CATEGORIES, true)) {
+            Security::jsonResponse(['error' => 'Invalid news category filter.'], 400);
+        }
+
+        $search = isset($_GET['search']) ? Security::cleanString((string) $_GET['search'], 100) : '';
 
         $where  = ["status = 'published'"];
         $params = [];
 
-        if ($category !== '' && in_array($category, self::ALLOWED_CATEGORIES, true)) {
+        if ($category !== '') {
             $where[]            = 'category = :category';
             $params['category'] = $category;
         }
@@ -107,8 +142,11 @@ final class NewsController
      */
     public static function publicShow(string $slug): never
     {
+        Security::enforceRateLimit('public_news_show', 240, 60);
+        Security::assertAllowedQueryKeys([]);
+
         $cleanSlug = Security::sanitizeSlug($slug);
-        if ($cleanSlug === '') {
+        if ($cleanSlug === '' || $cleanSlug !== $slug) {
             Security::jsonResponse(['error' => 'Invalid article slug.'], 400);
         }
 
@@ -137,19 +175,40 @@ final class NewsController
      */
     public static function adminIndex(): never
     {
-        AuthMiddleware::requireAuth();
+        $user = AuthMiddleware::requireAuth();
+        Authorization::requirePermission($user, 'news:list_admin');
+        Security::assertAllowedQueryKeys([]);
 
-        $stmt = Database::query(
-            'SELECT n.id, n.slug, n.category, n.title_si, n.title_en, n.title_ta,
-                    n.excerpt_si, n.excerpt_en, n.excerpt_ta,
-                    n.content_si, n.content_en, n.content_ta,
-                    n.cover_image, n.gallery_images, n.youtube_url, n.is_featured, n.status, n.published_at, n.created_at, n.updated_at,
-                    u.full_name AS author_name
-             FROM news_posts n
-             LEFT JOIN admin_users u ON u.id = n.author_id
-             ORDER BY n.created_at DESC
-             LIMIT 200'
-        );
+        // Editors see only their own posts + published posts (strict object scoping); Admins see all
+        if (Authorization::can($user, 'news:update_any')) {
+            $stmt = Database::query(
+                'SELECT n.id, n.slug, n.category, n.title_si, n.title_en, n.title_ta,
+                        n.excerpt_si, n.excerpt_en, n.excerpt_ta,
+                        n.content_si, n.content_en, n.content_ta,
+                        n.cover_image, n.gallery_images, n.youtube_url, n.is_featured, n.status,
+                        n.published_at, n.created_at, n.updated_at, n.author_id,
+                        u.full_name AS author_name
+                 FROM news_posts n
+                 LEFT JOIN admin_users u ON u.id = n.author_id
+                 ORDER BY n.created_at DESC
+                 LIMIT 200'
+            );
+        } else {
+            $stmt = Database::query(
+                "SELECT n.id, n.slug, n.category, n.title_si, n.title_en, n.title_ta,
+                        n.excerpt_si, n.excerpt_en, n.excerpt_ta,
+                        n.content_si, n.content_en, n.content_ta,
+                        n.cover_image, n.gallery_images, n.youtube_url, n.is_featured, n.status,
+                        n.published_at, n.created_at, n.updated_at, n.author_id,
+                        u.full_name AS author_name
+                 FROM news_posts n
+                 LEFT JOIN admin_users u ON u.id = n.author_id
+                 WHERE n.author_id = :uid OR n.status = 'published'
+                 ORDER BY n.created_at DESC
+                 LIMIT 200",
+                ['uid' => $user['id']]
+            );
+        }
 
         $items = array_map([self::class, 'formatRow'], $stmt->fetchAll());
         Security::jsonResponse(['items' => $items]);
@@ -160,9 +219,20 @@ final class NewsController
      */
     public static function create(): never
     {
-        $user = AuthMiddleware::requireAuth();
-        Security::verifyCsrf();
-        $data = self::validatePayload(Security::getJsonBody());
+        $user = AuthMiddleware::requireAuthAndCsrf();
+        Security::enforceRateLimit('admin_news_write', 60, 900, (string) $user['id']);
+
+        $body = Security::getJsonBody();
+        Security::assertAllowedKeys($body, self::ALLOWED_PAYLOAD_KEYS);
+        $data = self::validatePayload($body);
+
+        Authorization::requireNewsWritePolicy(
+            $user,
+            null,
+            $data['status'],
+            $data['is_featured'],
+            false
+        );
 
         $slug = $data['slug'];
         $existing = Database::query('SELECT id FROM news_posts WHERE slug = :slug LIMIT 1', ['slug' => $slug])->fetch();
@@ -212,19 +282,34 @@ final class NewsController
      */
     public static function update(int $id): never
     {
-        AuthMiddleware::requireAuth();
-        Security::verifyCsrf();
+        $user = AuthMiddleware::requireAuthAndCsrf();
+        Security::enforceRateLimit('admin_news_write', 60, 900, (string) $user['id']);
 
         if ($id <= 0) {
             Security::jsonResponse(['error' => 'Invalid post ID.'], 400);
         }
 
-        $current = Database::query('SELECT id, published_at FROM news_posts WHERE id = :id LIMIT 1', ['id' => $id])->fetch();
+        $current = Database::query(
+            'SELECT id, author_id, published_at FROM news_posts WHERE id = :id LIMIT 1',
+            ['id' => $id]
+        )->fetch();
         if (!is_array($current)) {
             Security::jsonResponse(['error' => 'News post not found.'], 404);
         }
 
-        $data = self::validatePayload(Security::getJsonBody());
+        $body = Security::getJsonBody();
+        Security::assertAllowedKeys($body, self::ALLOWED_PAYLOAD_KEYS);
+        $data = self::validatePayload($body);
+
+        $existingAuthorId = isset($current['author_id']) ? (int) $current['author_id'] : null;
+        Authorization::requireNewsWritePolicy(
+            $user,
+            $existingAuthorId,
+            $data['status'],
+            $data['is_featured'],
+            true
+        );
+
         $publishedAt = $data['status'] === 'published'
             ? ($data['published_at'] ?: ($current['published_at'] ?: date('Y-m-d H:i:s')))
             : null;
@@ -274,11 +359,13 @@ final class NewsController
 
     /**
      * Protected DELETE /api/admin/news/{id}
+     * Strictly restricted to `admin` role via RBAC policy.
      */
     public static function delete(int $id): never
     {
-        AuthMiddleware::requireAuth();
-        Security::verifyCsrf();
+        $user = AuthMiddleware::requireAuthAndCsrf();
+        Authorization::requirePermission($user, 'news:delete');
+        Security::enforceRateLimit('admin_news_write', 60, 900, (string) $user['id']);
 
         if ($id <= 0) {
             Security::jsonResponse(['error' => 'Invalid post ID.'], 400);
@@ -294,7 +381,10 @@ final class NewsController
 
     private static function isValidRelativeImagePath(string $path): bool
     {
-        return (bool) preg_match('#^/(api/uploads/news|assets/images)/[a-zA-Z0-9._-]+$#', $path);
+        if (str_contains($path, '..') || str_contains($path, "\0")) {
+            return false;
+        }
+        return (bool) preg_match('#^/(api/uploads/news|assets/images)/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(jpg|jpeg|png|webp)$#i', $path);
     }
 
     /**
@@ -316,7 +406,7 @@ final class NewsController
     }
 
     /**
-     * Validates and sanitizes incoming news JSON payload.
+     * Validates and sanitizes incoming news JSON payload (strict reject-on-invalid ASVS v5.0 V2).
      *
      * @param array<string, mixed> $body
      * @return array<string, mixed>
@@ -333,12 +423,16 @@ final class NewsController
 
         $category = Security::cleanString($body['category'] ?? 'news', 20);
         if (!in_array($category, self::ALLOWED_CATEGORIES, true)) {
-            $category = 'news';
+            Security::jsonResponse(['error' => 'Invalid category value.'], 422);
         }
 
         $status = Security::cleanString($body['status'] ?? 'draft', 20);
         if (!in_array($status, self::ALLOWED_STATUSES, true)) {
-            $status = 'draft';
+            Security::jsonResponse(['error' => 'Invalid publication status value.'], 422);
+        }
+
+        if (isset($body['is_featured']) && !is_bool($body['is_featured'])) {
+            Security::jsonResponse(['error' => 'Field is_featured must be a boolean.'], 422);
         }
 
         $rawSlug = Security::cleanString($body['slug'] ?? '', 140);
@@ -354,11 +448,14 @@ final class NewsController
 
         // Validate optional multi-image gallery array (up to 10 verified relative paths)
         $cleanGallery = [];
-        if (isset($body['gallery_images']) && is_array($body['gallery_images'])) {
+        if (array_key_exists('gallery_images', $body)) {
+            if (!is_array($body['gallery_images']) || !array_is_list($body['gallery_images'])) {
+                Security::jsonResponse(['error' => 'gallery_images must be an array of image paths.'], 422);
+            }
+            if (count($body['gallery_images']) > self::MAX_GALLERY_IMAGES) {
+                Security::jsonResponse(['error' => 'Maximum 10 gallery images allowed per article.'], 422);
+            }
             foreach ($body['gallery_images'] as $item) {
-                if (count($cleanGallery) >= self::MAX_GALLERY_IMAGES) {
-                    break;
-                }
                 $imgPath = Security::cleanString($item, 255);
                 if ($imgPath !== '') {
                     if (!self::isValidRelativeImagePath($imgPath)) {
@@ -377,11 +474,16 @@ final class NewsController
         $youtubeUrl = self::normalizeYouTubeUrl(Security::cleanString($body['youtube_url'] ?? '', 255));
 
         $publishedAt = null;
-        if (!empty($body['published_at']) && is_string($body['published_at'])) {
-            $dt = DateTimeImmutable::createFromFormat('Y-m-d', substr($body['published_at'], 0, 10));
-            if ($dt !== false) {
-                $publishedAt = $dt->format('Y-m-d') . ' 09:00:00';
+        if (isset($body['published_at']) && $body['published_at'] !== '' && $body['published_at'] !== null) {
+            if (!is_string($body['published_at']) || !preg_match('/^\d{4}-\d{2}-\d{2}/', $body['published_at'])) {
+                Security::jsonResponse(['error' => 'Invalid published_at date format (expected YYYY-MM-DD).'], 422);
             }
+            $dateStr = substr($body['published_at'], 0, 10);
+            $dt      = DateTimeImmutable::createFromFormat('Y-m-d', $dateStr);
+            if ($dt === false || $dt->format('Y-m-d') !== $dateStr) {
+                Security::jsonResponse(['error' => 'Invalid published_at calendar date.'], 422);
+            }
+            $publishedAt = $dateStr . ' 09:00:00';
         }
 
         return [
@@ -399,7 +501,7 @@ final class NewsController
             'cover_image'         => $coverImage !== '' ? $coverImage : null,
             'gallery_images_json' => count($cleanGallery) > 0 ? json_encode($cleanGallery, JSON_UNESCAPED_SLASHES) : null,
             'youtube_url'         => $youtubeUrl,
-            'is_featured'         => !empty($body['is_featured']),
+            'is_featured'         => (bool) ($body['is_featured'] ?? false),
             'status'              => $status,
             'published_at'        => $publishedAt,
         ];

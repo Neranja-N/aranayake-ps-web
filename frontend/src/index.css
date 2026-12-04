@@ -31,8 +31,6 @@
 
   --font-sinhala: "Noto Sans Sinhala", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sinhala-display: "Abhaya Libre", "Noto Sans Sinhala", serif;
-  --font-hero-sinhala: "Yaldevi", "Noto Sans Sinhala", "Outfit", system-ui, sans-serif;
-  --font-hero-latin: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-tamil: "Noto Sans Tamil", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-latin: "Plus Jakarta Sans", "Noto Sans Sinhala", system-ui, sans-serif;
 }
@@ -61,18 +59,6 @@
 
   .font-ceremonial {
     font-family: var(--font-sinhala-display);
-  }
-
-  .font-hero-display {
-    font-family: var(--font-hero-sinhala);
-  }
-
-  html[lang="en"] .font-hero-display {
-    font-family: var(--font-hero-latin);
-  }
-
-  html[lang="ta"] .font-hero-display {
-    font-family: var(--font-tamil);
   }
 
   .tabular-nums {

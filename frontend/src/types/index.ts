@@ -75,6 +75,7 @@ export interface NewsPost {
   status: 'draft' | 'published';
   published_at: string | null;
   created_at?: string;
+  author_id?: number | null;
   author_name?: string;
 }
 
@@ -84,4 +85,14 @@ export interface AdminUser {
   full_name: string;
   email: string;
   role: 'admin' | 'editor';
+  permissions?: string[];
+}
+
+export interface AdminSessionInfo {
+  id: number;
+  device: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  is_current: boolean;
 }

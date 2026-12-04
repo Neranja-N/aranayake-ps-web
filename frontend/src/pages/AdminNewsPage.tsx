@@ -14,22 +14,26 @@ import {
   X,
   Youtube,
   Images,
+  MonitorSmartphone,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   createNewsPost,
   deleteNewsPost,
   extractYouTubeId,
+  fetchActiveSessions,
   fetchAdminNews,
   fetchCurrentAdmin,
   isRunningInDemoMode,
   loginAdmin,
   logoutAdmin,
+  logoutAllAdminSessions,
+  revokeAdminSession,
   updateNewsPost,
   uploadNewsImage,
   type NewsPayload,
 } from '../services/newsApi';
-import type { AdminUser, NewsCategory, NewsPost } from '../types';
+import type { AdminSessionInfo, AdminUser, NewsCategory, NewsPost } from '../types';
 import { CategoryBadge } from '../components/ui/CategoryBadge';
 
 const EMPTY_FORM: NewsPayload = {
@@ -68,6 +72,75 @@ export const AdminNewsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const [showSessions, setShowSessions] = useState(false);
+  const [sessions, setSessions] = useState<AdminSessionInfo[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+
+  const hasPermission = (perm: string) => {
+    if (!user) return false;
+    if (Array.isArray(user.permissions) && user.permissions.length > 0) {
+      return user.permissions.includes(perm);
+    }
+    return user.role === 'admin';
+  };
+
+  const canPublish = hasPermission('news:publish');
+  const canDelete = hasPermission('news:delete');
+  const canEditPost = (post: NewsPost) =>
+    hasPermission('news:update_any') ||
+    (hasPermission('news:update_own') && user !== null && post.author_id === user.id);
+
+  const loadSessions = async () => {
+    setLoadingSessions(true);
+    try {
+      const list = await fetchActiveSessions();
+      setSessions(list);
+    } catch (err) {
+      setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Failed to load sessions.' });
+    } finally {
+      setLoadingSessions(false);
+    }
+  };
+
+  const handleToggleSessions = async () => {
+    const next = !showSessions;
+    setShowSessions(next);
+    if (next) {
+      await loadSessions();
+    }
+  };
+
+  const handleRevokeSession = async (sessionId: number, isCurrent: boolean) => {
+    try {
+      await revokeAdminSession(sessionId);
+      if (isCurrent) {
+        setUser(null);
+        setPosts([]);
+        setShowEditor(false);
+        setShowSessions(false);
+        return;
+      }
+      await loadSessions();
+      setFeedback({ type: 'ok', msg: 'Selected session revoked server-side.' });
+    } catch (err) {
+      setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Failed to revoke session.' });
+    }
+  };
+
+  const handleLogoutAll = async () => {
+    if (!window.confirm('Sign out and revoke ALL active sessions across all devices?')) {
+      return;
+    }
+    try {
+      await logoutAllAdminSessions();
+      setUser(null);
+      setPosts([]);
+      setShowEditor(false);
+      setShowSessions(false);
+    } catch (err) {
+      setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Failed to sign out all devices.' });
+    }
+  };
 
   useEffect(() => {
     fetchCurrentAdmin()
@@ -110,7 +183,12 @@ export const AdminNewsPage: React.FC = () => {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ ...EMPTY_FORM, published_at: new Date().toISOString().slice(0, 10) });
+    setForm({
+      ...EMPTY_FORM,
+      status: canPublish ? 'published' : 'draft',
+      is_featured: false,
+      published_at: new Date().toISOString().slice(0, 10),
+    });
     setEditorLangTab('si');
     setFeedback(null);
     setShowEditor(true);
@@ -258,7 +336,7 @@ export const AdminNewsPage: React.FC = () => {
               කාර්ය මණ්ඩල ප්‍රවෘත්ති පාලන පුවරුව
             </h1>
             <p className="mt-1 text-xs text-[#525C65]">
-              Aranayake PS Staff News CMS — Protected by Parameterized PDO + HttpOnly JWT + CSRF
+              Aranayake PS Staff News CMS — OWASP ASVS v5.0 L3 (Server-Side Sessions, RBAC &amp; Session-Bound CSRF)
             </p>
           </div>
 
@@ -325,7 +403,7 @@ export const AdminNewsPage: React.FC = () => {
             ප්‍රවෘත්ති කළමනාකරණ පුවරුව — News CMS
           </h1>
           <p className="text-xs text-white/70">
-            Signed in as {user.full_name} ({user.username})
+            Signed in as {user.full_name} ({user.username}) • Role: <span className="uppercase font-bold text-[#FFCD05]">{user.role}</span> • 15m idle / 4h max session
           </p>
         </div>
 
@@ -338,6 +416,16 @@ export const AdminNewsPage: React.FC = () => {
             <Plus className="h-4 w-4" />
             නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
           </button>
+          {!isRunningInDemoMode() && (
+            <button
+              type="button"
+              onClick={handleToggleSessions}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
+            >
+              <MonitorSmartphone className="h-4 w-4 text-[#FFCD05]" />
+              Sessions
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -348,6 +436,73 @@ export const AdminNewsPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* OWASP ASVS v5.0 V7.4 Active Sessions Panel */}
+      {showSessions && !isRunningInDemoMode() && (
+        <div className="mb-8 rounded-3xl bg-white p-6 shadow-md ring-1 ring-[#E8DACB]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6EAEF]">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#111518] flex items-center gap-2">
+                <MonitorSmartphone className="h-4 w-4 text-[#714508]" />
+                Active Server-Side Sessions (OWASP ASVS v5.0 L3)
+              </h2>
+              <p className="text-xs text-[#525C65] mt-0.5">
+                Max 3 concurrent sessions • Auto-expires after 15 min idle or 4 hours total.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleLogoutAll}
+                className="rounded-full bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-700 ring-1 ring-red-200 hover:bg-red-100 cursor-pointer"
+              >
+                Sign Out All Devices
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSessions(false)}
+                className="rounded-lg p-1.5 text-[#525C65] hover:bg-[#F2F4F7] cursor-pointer"
+                aria-label="Close sessions"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {loadingSessions ? (
+            <div className="py-6 text-center text-xs text-[#687279]">Loading active sessions...</div>
+          ) : sessions.length === 0 ? (
+            <div className="py-6 text-center text-xs text-[#687279]">No active sessions found.</div>
+          ) : (
+            <div className="mt-4 divide-y divide-[#E6EAEF]">
+              {sessions.map((s) => (
+                <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+                  <div>
+                    <div className="font-bold text-[#111518] flex items-center gap-2">
+                      <span>{s.device}</span>
+                      {s.is_current && (
+                        <span className="rounded-full bg-[#FDF8EE] px-2 py-0.5 text-[10px] font-extrabold text-[#714508] ring-1 ring-[#FFCD05]">
+                          Current Session
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[#687279] mt-0.5 tabular-nums">
+                      Started: {s.created_at} • Last Active: {s.last_seen_at} • Expires: {s.expires_at}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRevokeSession(s.id, s.is_current)}
+                    className="rounded-lg px-3 py-1.5 font-bold text-red-700 hover:bg-red-50 ring-1 ring-red-200 cursor-pointer"
+                  >
+                    {s.is_current ? 'Sign Out' : 'Revoke'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -403,7 +558,7 @@ export const AdminNewsPage: React.FC = () => {
                 onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'published' })}
                 className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3 py-2.5 text-sm"
               >
-                <option value="published">Published (Live)</option>
+                {canPublish && <option value="published">Published (Live)</option>}
                 <option value="draft">Draft (Hidden)</option>
               </select>
             </div>
@@ -751,22 +906,26 @@ export const AdminNewsPage: React.FC = () => {
                             <Eye className="h-4 w-4" />
                           </Link>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => openEdit(post)}
-                          className="rounded-lg p-2 text-[#714508] hover:bg-[#FDF8EE] cursor-pointer"
-                          title="Edit"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(post.id)}
-                          className="rounded-lg p-2 text-red-600 hover:bg-red-50 cursor-pointer"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {canEditPost(post) && (
+                          <button
+                            type="button"
+                            onClick={() => openEdit(post)}
+                            className="rounded-lg p-2 text-[#714508] hover:bg-[#FDF8EE] cursor-pointer"
+                            title="Edit"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(post.id)}
+                            className="rounded-lg p-2 text-red-600 hover:bg-red-50 cursor-pointer"
+                            title="Delete"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

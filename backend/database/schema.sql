@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Aranayake Pradeshiya Sabha (aranayake.ps.gov.lk)
--- Hardened News & Admin Portal Database Schema (Hostinger MySQL / MariaDB)
+-- Hardened News & Admin Portal Database Schema (OWASP ASVS v5.0 Level 3)
 -- Charset: utf8mb4 (Full Sinhala, Tamil, English & Unicode support)
 -- ============================================================================
 
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS `news_posts` (
     ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Brute-Force Login Rate Limiter & Security Audit Table
+-- 3. Brute-Force Login Rate Limiter Table
 CREATE TABLE IF NOT EXISTS `login_attempts` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `ip_hash` CHAR(64) NOT NULL,
@@ -68,10 +68,43 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   KEY `idx_login_attempts_user_time` (`username`, `attempted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 4. OWASP ASVS v5.0 L3 Server-Side Opaque Session Registry
+-- Stores ONLY SHA-256 hashes of 256-bit opaque tokens (never plaintext tokens).
+CREATE TABLE IF NOT EXISTS `admin_sessions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT UNSIGNED NOT NULL,
+  `token_hash` CHAR(64) NOT NULL,
+  `csrf_nonce` CHAR(32) NOT NULL,
+  `ip_hash` CHAR(64) NOT NULL,
+  `ua_hash` CHAR(64) NOT NULL,
+  `user_agent_label` VARCHAR(120) NOT NULL DEFAULT 'Unknown Browser',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `last_seen_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `expires_at` DATETIME NOT NULL,
+  `revoked_at` DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_admin_sessions_token_hash` (`token_hash`),
+  KEY `idx_admin_sessions_user_active` (`user_id`, `revoked_at`, `expires_at`),
+  CONSTRAINT `fk_admin_sessions_user`
+    FOREIGN KEY (`user_id`) REFERENCES `admin_users` (`id`)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. OWASP ASVS v5.0 L3 Global API Rate Limiter (Per-IP / Per-User Action Buckets)
+CREATE TABLE IF NOT EXISTS `api_rate_limits` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `bucket_key` CHAR(64) NOT NULL,
+  `action` VARCHAR(40) NOT NULL,
+  `hit_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_api_rate_limits_bucket_time` (`bucket_key`, `action`, `hit_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SECURITY NOTE (LEAST-PRIVILEGE HOSTINGER DB USER):
 -- In Hostinger hPanel -> Databases -> MySQL Databases:
--- 1. Create a dedicated database (e.g. u337087169_aranayake_news).
+-- 1. Create a dedicated database (e.g. u337087169_aranayakdb).
 -- 2. Create a dedicated user ONLY for this News API.
 -- 3. After importing this schema.sql, restrict the runtime DB user to ONLY:
 --    SELECT, INSERT, UPDATE, DELETE

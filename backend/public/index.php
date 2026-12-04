@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Aranayake Pradeshiya Sabha — Hardened News API Front Controller
+ * Aranayake Pradeshiya Sabha — Hardened News API Front Controller (OWASP ASVS v5.0 Level 3)
  * Works identically in local dev (backend/public/) and deployed flat Hostinger (public_html/api/).
  */
 
@@ -15,34 +15,40 @@ require_once $baseDir . '/controllers/AuthController.php';
 require_once $baseDir . '/controllers/NewsController.php';
 require_once $baseDir . '/controllers/UploadController.php';
 
+date_default_timezone_set('Asia/Colombo');
 Env::load();
 Security::sendHeaders();
 
 // Never leak PHP stack traces or SQL internals in production
-ini_set('display_errors', Env::isProduction() ? '0' : '1');
+ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
 set_exception_handler(static function (Throwable $e): void {
-    error_log('[AranayakePS-API] ' . $e->getMessage());
+    error_log('[AranayakePS-API][' . Security::requestId() . '] ' . $e->getMessage());
     Security::jsonResponse([
-        'error' => Env::isProduction()
+        'error'     => Env::isProduction()
             ? 'An unexpected server error occurred.'
             : $e->getMessage(),
+        'requestId' => Security::requestId(),
     ], 500);
 });
 
-$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+// ASVS v5.0 V4.1: Strict Host header & HTTP method validation
+Security::validateHostHeader();
+$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+Security::validateHttpMethod($method);
+
 if ($method === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
-$rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$rawPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
 // Strip leading /api prefix when hosted at https://aranayake.ps.gov.lk/api/...
 $route = preg_replace('#^/api(?=/|$)#', '', $rawPath) ?? $rawPath;
 $route = '/' . trim($route, '/');
 
-// Route Dispatcher
+// Route Dispatcher (Strict allowlist)
 if ($method === 'GET' && $route === '/health') {
     Security::jsonResponse(['status' => 'ok', 'service' => 'aranayake-ps-news-api']);
 }
@@ -63,8 +69,20 @@ if ($method === 'POST' && $route === '/auth/logout') {
     AuthController::logout();
 }
 
+if ($method === 'POST' && $route === '/auth/logout-all') {
+    AuthController::logoutAll();
+}
+
 if ($method === 'GET' && $route === '/auth/me') {
     AuthController::me();
+}
+
+if ($method === 'GET' && $route === '/auth/sessions') {
+    AuthController::listSessions();
+}
+
+if ($method === 'DELETE' && preg_match('#^/auth/sessions/(\d+)$#', $route, $m)) {
+    AuthController::revokeSession((int) $m[1]);
 }
 
 if ($method === 'GET' && $route === '/admin/news') {

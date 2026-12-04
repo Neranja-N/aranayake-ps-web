@@ -1,4 +1,4 @@
-import type { AdminUser, NewsCategory, NewsPost } from '../types';
+import type { AdminSessionInfo, AdminUser, NewsCategory, NewsPost } from '../types';
 import { seedNewsPosts } from '../data/seedNews';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
@@ -30,8 +30,8 @@ function readCookie(name: string): string {
 }
 
 function getCsrfToken(): string {
-  // Always prefer the live browser cookie so header & cookie can never desync
-  const fromCookie = readCookie('aps_csrf_token');
+  // Always prefer the live browser cookie (__Host-aps_csrf in production HTTPS, aps_csrf_token locally)
+  const fromCookie = readCookie('__Host-aps_csrf') || readCookie('aps_csrf_token');
   if (fromCookie) {
     csrfTokenCache = fromCookie;
     return fromCookie;
@@ -247,7 +247,11 @@ export async function loginAdmin(
     return { user: data.user, mode: 'api' };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
-    if (msg === 'NON_JSON_RESPONSE' || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+    // OWASP ASVS v5.0 L3: Offline preview credentials are strictly compiled out of production builds
+    if (
+      import.meta.env.DEV &&
+      (msg === 'NON_JSON_RESPONSE' || msg.includes('Failed to fetch') || msg.includes('NetworkError'))
+    ) {
       if (username === 'demo' && password === 'demo1234') {
         isDemoFallback = true;
         return {
@@ -257,12 +261,23 @@ export async function loginAdmin(
             full_name: 'Local Preview Editor',
             email: 'aranayakeps@gmail.com',
             role: 'admin',
+            permissions: [
+              'news:list_admin',
+              'news:create',
+              'news:publish',
+              'news:feature',
+              'news:update_any',
+              'news:update_own',
+              'news:delete',
+              'upload:image',
+              'sessions:manage_own',
+            ],
           },
           mode: 'demo',
         };
       }
       throw new Error(
-        'Live PHP/MySQL API not reachable. Start XAMPP MySQL or sign in with "demo" / "demo1234" for offline preview.'
+        'Live PHP/MySQL API not reachable. Start local PHP + MySQL servers or use local dev preview.'
       );
     }
     throw err;
@@ -288,6 +303,23 @@ export async function logoutAdmin(): Promise<void> {
     // ignore
   }
   csrfTokenCache = '';
+}
+
+export async function logoutAllAdminSessions(): Promise<void> {
+  if (isDemoFallback) return;
+  await apiFetch('/auth/logout-all', { method: 'POST' });
+  csrfTokenCache = '';
+}
+
+export async function fetchActiveSessions(): Promise<AdminSessionInfo[]> {
+  if (isDemoFallback) return [];
+  const data = await apiFetch<{ sessions: AdminSessionInfo[] }>('/auth/sessions');
+  return data.sessions;
+}
+
+export async function revokeAdminSession(sessionId: number): Promise<void> {
+  if (isDemoFallback) return;
+  await apiFetch(`/auth/sessions/${sessionId}`, { method: 'DELETE' });
 }
 
 export async function fetchAdminNews(): Promise<NewsPost[]> {
