@@ -189,19 +189,19 @@ export const HeroSlider: React.FC = () => {
 
   return (
     <section
-      className="relative w-full min-h-[640px] lg:min-h-[730px] overflow-hidden bg-[#090C0E] text-white flex items-center"
+      className="relative w-full min-h-[640px] lg:min-h-[730px] overflow-hidden bg-[#FDFBF7] text-[#111518] flex items-center"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Full-Bleed Animated Ken Burns Photography Layer (Vivid & Clear) */}
+      {/* Full-Bleed Bright Daylight Ken Burns Photography Layer */}
       <AnimatePresence mode="sync">
         <motion.div
           key={currentSlide.id}
-          initial={{ opacity: 0, scale: 1.07 }}
+          initial={{ opacity: 0, scale: 1.06 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{
-            opacity: { duration: 0.9, ease: 'easeInOut' },
+            opacity: { duration: 0.85, ease: 'easeInOut' },
             scale: { duration: 7.5, ease: 'easeOut' },
           }}
           className="absolute inset-0"
@@ -209,44 +209,54 @@ export const HeroSlider: React.FC = () => {
           <img
             src={currentSlide.image}
             alt={pick(currentSlide.location)}
-            className={`h-full w-full object-cover ${currentSlide.objectPosition}`}
+            className={`h-full w-full object-cover brightness-[1.04] contrast-[1.02] saturate-[1.06] ${currentSlide.objectPosition}`}
           />
-          {/* Clean directional contrast scrim — preserves vivid photo clarity on right & top */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#090C0E]/92 via-[#090C0E]/60 to-[#090C0E]/18" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#090C0E]/82 via-transparent to-[#090C0E]/22" />
+          {/* Luminous sunlit ivory veil on left for effortless readability — right side stays 100% vivid & bright */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FFFFFF]/96 via-[#FFFDF8]/84 via-[46%] to-[#FFFFFF]/5" />
+          {/* Gentle mobile veil & seamless bright bottom feather into Quick-Access cards */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#FFFFFF]/70 via-[#FFFFFF]/25 to-[#F9FAFB]/95 lg:bg-gradient-to-t lg:from-[#F9FAFB] lg:via-[#FFFFFF]/25 lg:via-[18%] lg:to-transparent" />
         </motion.div>
       </AnimatePresence>
+
+      {/* Subtle Warm Sunlit Gold Accent Glow (Top-Left) */}
+      <div
+        className="pointer-events-none absolute -top-28 -left-24 h-80 w-80 rounded-full bg-[#FFCD05]/20 blur-3xl"
+        aria-hidden="true"
+      />
 
       {/* Main Content Container */}
       <div className="site-container relative z-10 pt-14 pb-24 lg:pt-16 lg:pb-28">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
-          {/* Left Animated Slide Content */}
-          <div className="lg:col-span-8">
+          {/* Left Animated Modern Editorial Content */}
+          <div className="lg:col-span-7 xl:col-span-7">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${currentSlide.id}-${lang}`}
-                initial={{ opacity: 0, y: 24 }}
+                initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -14 }}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               >
-                <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-1.5 text-xs font-bold text-[#FFCD05] ring-1 ring-[#FFCD05]/45 backdrop-blur-md">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/92 px-4 py-1.5 text-xs font-bold text-[#714508] ring-1 ring-[#FFCD05]/75 shadow-sm shadow-[#714508]/8 backdrop-blur-md">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D99B00]" />
                   <span>{pick(currentSlide.eyebrow)}</span>
                 </div>
 
-                <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-white leading-[1.16] drop-shadow-sm max-w-3xl">
+                <h1 className="font-hero-display text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-[-0.02em] text-[#111518] leading-[1.15] max-w-3xl">
                   {pick(currentSlide.title)}
                 </h1>
 
-                <p className="mt-5 text-base sm:text-lg text-white/88 leading-relaxed max-w-2xl drop-shadow-xs">
+                {/* Sleek Modern Gold Accent Line */}
+                <div className="mt-4 h-1.5 w-20 rounded-full bg-gradient-to-r from-[#FFCD05] via-[#F7B500] to-[#714508]" />
+
+                <p className="mt-4 text-base sm:text-[17px] font-medium text-[#2E3840] leading-relaxed max-w-2xl">
                   {pick(currentSlide.subtitle)}
                 </p>
 
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   <Link
                     to={currentSlide.ctaTo}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#FFCD05] px-6 py-3.5 text-sm font-extrabold text-[#111518] shadow-lg shadow-[#FFCD05]/25 hover:bg-[#F7B500] hover:scale-[1.02] transition-all"
+                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FFCD05] to-[#F7B500] px-6 py-3.5 text-sm font-extrabold text-[#111518] shadow-lg shadow-[#FFCD05]/35 hover:brightness-105 hover:-translate-y-0.5 transition-all"
                   >
                     <span>{pick(currentSlide.ctaLabel)}</span>
                     <ArrowRight className="h-4 w-4" />
@@ -254,22 +264,22 @@ export const HeroSlider: React.FC = () => {
 
                   <Link
                     to="/pay-online"
-                    className="inline-flex items-center gap-2 rounded-full bg-white/12 px-6 py-3.5 text-sm font-bold text-white ring-1 ring-white/30 backdrop-blur-md hover:bg-white/22 transition-all"
+                    className="inline-flex items-center gap-2 rounded-full bg-white/92 px-6 py-3.5 text-sm font-bold text-[#714508] ring-1 ring-[#E8DACB] shadow-md shadow-slate-900/6 backdrop-blur-md hover:bg-[#FDF8EE] hover:ring-[#FFCD05] hover:-translate-y-0.5 transition-all"
                   >
-                    <CreditCard className="h-4 w-4 text-[#FFCD05]" />
+                    <CreditCard className="h-4 w-4 text-[#D99B00]" />
                     <span>{t('payOnline')}</span>
                   </Link>
                 </div>
               </motion.div>
             </AnimatePresence>
 
-            {/* Floating Glass Service Search Bar */}
-            <div className="mt-9 relative max-w-2xl">
+            {/* Bright Floating Glass Service Search Bar */}
+            <div className="mt-8 relative max-w-2xl">
               <form
                 onSubmit={handleSearchSubmit}
-                className="flex items-center rounded-2xl bg-white/95 backdrop-blur-md p-1.5 shadow-2xl shadow-black/35 ring-1 ring-white/40 focus-within:ring-2 focus-within:ring-[#FFCD05]"
+                className="flex items-center rounded-2xl bg-white/96 backdrop-blur-xl p-1.5 shadow-xl shadow-[#714508]/10 ring-1 ring-[#E8DACB] focus-within:ring-2 focus-within:ring-[#FFCD05]"
               >
-                <Search className="ml-4 h-5 w-5 text-[#687279] shrink-0" />
+                <Search className="ml-4 h-5 w-5 text-[#714508]/75 shrink-0" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -279,20 +289,20 @@ export const HeroSlider: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-xl bg-[#111518] px-5 py-3 text-xs sm:text-sm font-bold text-[#FFCD05] hover:bg-[#20282E] transition-colors cursor-pointer"
+                  className="shrink-0 rounded-xl bg-[#714508] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#5A3706] transition-colors cursor-pointer"
                 >
                   {t('searchButton')}
                 </button>
               </form>
 
-              {/* Quick Service Filter Pills */}
+              {/* Bright Quick Service Filter Pills */}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {quickTags.map((tag) => (
                   <button
                     key={tag.q}
                     type="button"
                     onClick={() => navigate(`/services?q=${encodeURIComponent(tag.q)}`)}
-                    className="rounded-full bg-black/35 px-3 py-1 text-[11px] font-semibold text-white/90 ring-1 ring-white/20 backdrop-blur-md hover:bg-[#FFCD05] hover:text-[#111518] hover:ring-[#FFCD05] transition-all cursor-pointer"
+                    className="rounded-full bg-white/90 px-3.5 py-1.5 text-[11px] font-bold text-[#482C04] ring-1 ring-[#E8DACB] shadow-xs backdrop-blur-md hover:bg-[#FFCD05] hover:text-[#111518] hover:ring-[#FFCD05] transition-all cursor-pointer"
                   >
                     {tag.label}
                   </button>
@@ -301,7 +311,7 @@ export const HeroSlider: React.FC = () => {
 
               {/* Autocomplete Results */}
               {searchMatches.length > 0 && (
-                <div className="absolute left-0 right-0 top-[62px] z-40 overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-[#E6EAEF]">
+                <div className="absolute left-0 right-0 top-[62px] z-40 overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-[#E8DACB]">
                   {searchMatches.map((svc) => (
                     <Link
                       key={svc.id}
@@ -320,16 +330,18 @@ export const HeroSlider: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Slide Location Tag & Interactive Thumbnail Selector */}
-          <div className="lg:col-span-4 flex flex-col items-start lg:items-end justify-end gap-4">
+          {/* Right Slide Location Tag & Bright Frosted-Glass Thumbnail Selector */}
+          <div className="lg:col-span-5 xl:col-span-5 flex flex-col items-start lg:items-end justify-end gap-3.5">
             {/* Active Location Pill */}
-            <div className="inline-flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur-md">
-              <MapPin className="h-3.5 w-3.5 text-[#FFCD05]" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/92 pl-2 pr-4 py-1.5 text-xs font-bold text-[#111518] ring-1 ring-white shadow-lg shadow-slate-900/10 backdrop-blur-xl">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FDF8EE] text-[#714508] ring-1 ring-[#FFCD05]/60">
+                <MapPin className="h-3.5 w-3.5" />
+              </span>
               <span>{pick(currentSlide.location)}</span>
             </div>
 
-            {/* Interactive Slide Thumbnail Cards with Live Gold Progress Bar */}
-            <div className="glass-dark rounded-2xl p-2.5 ring-1 ring-white/15 w-full max-w-sm">
+            {/* Bright Frosted-Glass Slide Thumbnail Dock with Live Gold Progress Bar */}
+            <div className="rounded-2xl bg-white/88 backdrop-blur-xl p-2.5 ring-1 ring-white shadow-2xl shadow-slate-900/12 w-full max-w-sm">
               <div className="grid grid-cols-4 gap-2">
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === activeIndex;
@@ -341,14 +353,14 @@ export const HeroSlider: React.FC = () => {
                       aria-label={pick(slide.location)}
                       className={`group relative overflow-hidden rounded-xl aspect-[16/11] transition-all cursor-pointer ${
                         isActive
-                          ? 'ring-2 ring-[#FFCD05] scale-[1.03]'
-                          : 'opacity-65 hover:opacity-100 ring-1 ring-white/15'
+                          ? 'ring-2 ring-[#FFCD05] shadow-md shadow-[#FFCD05]/30 scale-[1.04]'
+                          : 'opacity-80 hover:opacity-100 ring-1 ring-[#E8DACB]'
                       }`}
                     >
                       <img
                         src={slide.image}
                         alt={pick(slide.location)}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover brightness-[1.03]"
                       />
                       {isActive && (
                         <motion.div
@@ -366,7 +378,7 @@ export const HeroSlider: React.FC = () => {
               </div>
 
               <div className="mt-2.5 flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold text-white/75 tabular-nums">
+                <span className="text-[11px] font-extrabold text-[#714508] tabular-nums tracking-wide">
                   0{activeIndex + 1} / 0{HERO_SLIDES.length}
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -375,7 +387,7 @@ export const HeroSlider: React.FC = () => {
                     onClick={() =>
                       setActiveIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
                     }
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/12 text-white hover:bg-[#FFCD05] hover:text-[#111518] transition-colors cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FDF8EE] text-[#714508] ring-1 ring-[#E8DACB] hover:bg-[#FFCD05] hover:text-[#111518] hover:ring-[#FFCD05] transition-colors cursor-pointer"
                     aria-label="Previous slide"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -383,7 +395,7 @@ export const HeroSlider: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length)}
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/12 text-white hover:bg-[#FFCD05] hover:text-[#111518] transition-colors cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FDF8EE] text-[#714508] ring-1 ring-[#E8DACB] hover:bg-[#FFCD05] hover:text-[#111518] hover:ring-[#FFCD05] transition-colors cursor-pointer"
                     aria-label="Next slide"
                   >
                     <ChevronRight className="h-4 w-4" />
