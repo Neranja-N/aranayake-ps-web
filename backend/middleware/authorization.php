@@ -29,6 +29,7 @@ final class Authorization
             'news:update_own',
             'news:delete',
             'upload:image',
+            'banners:manage',
             'sessions:manage_own',
         ],
         'editor' => [

@@ -37,8 +37,25 @@ final class UploadController
 
     public static function uploadNewsImage(): never
     {
+        self::handleImageUpload('news', 'news', self::TARGET_WIDTH, 'upload:image');
+    }
+
+    /**
+     * OWASP ASVS v5.0 Level 3 Banner Uploader (auto-resized to max 1200px wide for fast popup loading).
+     */
+    public static function uploadBannerImage(): never
+    {
+        self::handleImageUpload('banners', 'banner', 1200, 'banners:manage');
+    }
+
+    private static function handleImageUpload(
+        string $subFolder,
+        string $filePrefix,
+        int $targetWidth,
+        string $requiredPermission
+    ): never {
         $user = AuthMiddleware::requireAuthAndCsrf();
-        Authorization::requirePermission($user, 'upload:image');
+        Authorization::requirePermission($user, $requiredPermission);
         Security::enforceRateLimit('admin_upload', 20, 900, (string) $user['id']);
 
         $contentType = strtolower(trim((string) ($_SERVER['CONTENT_TYPE'] ?? '')));
@@ -117,11 +134,11 @@ final class UploadController
             ], 422);
         }
 
-        // Resolve upload directory cleanly for both local nested (backend/public/uploads/news)
-        // and deployed flat Hostinger (public_html/api/uploads/news)
+        // Resolve upload directory cleanly for both local nested (backend/public/uploads/{subFolder})
+        // and deployed flat Hostinger (public_html/api/uploads/{subFolder})
         $baseDir   = dirname(__DIR__);
-        $nestedDir = $baseDir . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'news';
-        $flatDir   = $baseDir . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'news';
+        $nestedDir = $baseDir . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $subFolder;
+        $flatDir   = $baseDir . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $subFolder;
         $uploadDir = is_dir($baseDir . DIRECTORY_SEPARATOR . 'public') ? $nestedDir : $flatDir;
 
         if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
@@ -141,10 +158,10 @@ final class UploadController
                 Security::jsonResponse(['error' => 'Failed to decode image safely.'], 422);
             }
 
-            $width  = imagesx($src);
-            $height = imagesy($src);
-            $targetW = $width > self::TARGET_WIDTH ? self::TARGET_WIDTH : $width;
-            $targetH = $width > self::TARGET_WIDTH ? (int) round(($height / $width) * self::TARGET_WIDTH) : $height;
+            $width   = imagesx($src);
+            $height  = imagesy($src);
+            $targetW = $width > $targetWidth ? $targetWidth : $width;
+            $targetH = $width > $targetWidth ? (int) round(($height / $width) * $targetWidth) : $height;
 
             // Always copy into a brand-new truecolor canvas to guarantee clean pixel reconstruction
             $cleanCanvas = imagecreatetruecolor($targetW, $targetH);
@@ -168,12 +185,12 @@ final class UploadController
             imagedestroy($src);
 
             $ext      = $supportsWebp ? 'webp' : 'jpg';
-            $filename = 'news-' . date('Ymd') . '-' . bin2hex(random_bytes(16)) . '.' . $ext;
+            $filename = $filePrefix . '-' . date('Ymd') . '-' . bin2hex(random_bytes(16)) . '.' . $ext;
             $destPath = $uploadDir . DIRECTORY_SEPARATOR . $filename;
 
             $saved = $supportsWebp
-                ? imagewebp($cleanCanvas, $destPath, 84)
-                : imagejpeg($cleanCanvas, $destPath, 86);
+                ? imagewebp($cleanCanvas, $destPath, 82)
+                : imagejpeg($cleanCanvas, $destPath, 84);
             imagedestroy($cleanCanvas);
 
             if (!$saved) {
@@ -181,7 +198,7 @@ final class UploadController
             }
             @chmod($destPath, 0644);
 
-            Security::jsonResponse(['url' => '/api/uploads/news/' . $filename], 201);
+            Security::jsonResponse(['url' => '/api/uploads/' . $subFolder . '/' . $filename], 201);
         }
 
         // Fail closed in production if GD pixel re-encoding is unavailable (ASVS v5.0 V5 L3)
@@ -199,7 +216,7 @@ final class UploadController
             Security::jsonResponse(['error' => 'Rejected unsafe image payload.'], 422);
         }
 
-        $filename = 'news-' . date('Ymd') . '-' . bin2hex(random_bytes(16)) . '.' . $spec['ext'];
+        $filename = $filePrefix . '-' . date('Ymd') . '-' . bin2hex(random_bytes(16)) . '.' . $spec['ext'];
         $destPath = $uploadDir . DIRECTORY_SEPARATOR . $filename;
 
         if (!move_uploaded_file($tmpPath, $destPath)) {
@@ -207,7 +224,7 @@ final class UploadController
         }
         @chmod($destPath, 0644);
 
-        Security::jsonResponse(['url' => '/api/uploads/news/' . $filename], 201);
+        Security::jsonResponse(['url' => '/api/uploads/' . $subFolder . '/' . $filename], 201);
     }
 
     private static function hasStrictBinarySignature(string $bytes, string $mime): bool

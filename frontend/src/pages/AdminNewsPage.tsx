@@ -15,6 +15,8 @@ import {
   Youtube,
   Images,
   MonitorSmartphone,
+  Bell,
+  Newspaper,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -35,6 +37,7 @@ import {
 } from '../services/newsApi';
 import type { AdminSessionInfo, AdminUser, NewsCategory, NewsPost } from '../types';
 import { CategoryBadge } from '../components/ui/CategoryBadge';
+import { AdminBannersPanel } from '../components/admin/AdminBannersPanel';
 
 const EMPTY_FORM: NewsPayload = {
   slug: '',
@@ -75,6 +78,7 @@ export const AdminNewsPage: React.FC = () => {
   const [showSessions, setShowSessions] = useState(false);
   const [sessions, setSessions] = useState<AdminSessionInfo[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [activeTab, setActiveTab] = useState<'news' | 'banners'>('news');
 
   const hasPermission = (perm: string) => {
     if (!user) return false;
@@ -86,6 +90,7 @@ export const AdminNewsPage: React.FC = () => {
 
   const canPublish = hasPermission('news:publish');
   const canDelete = hasPermission('news:delete');
+  const canManageBanners = hasPermission('banners:manage');
   const canEditPost = (post: NewsPost) =>
     hasPermission('news:update_any') ||
     (hasPermission('news:update_own') && user !== null && post.author_id === user.id);
@@ -408,14 +413,16 @@ export const AdminNewsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FFCD05] px-5 py-2.5 text-xs font-extrabold text-[#111518] hover:bg-[#F7B500] cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
-          </button>
+          {activeTab === 'news' && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFCD05] px-5 py-2.5 text-xs font-extrabold text-[#111518] hover:bg-[#F7B500] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
+            </button>
+          )}
           {!isRunningInDemoMode() && (
             <button
               type="button"
@@ -436,6 +443,36 @@ export const AdminNewsPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* CMS Section Switcher: News & Notices | Popups & Banners Studio */}
+      {canManageBanners && (
+        <div className="mb-7 inline-flex items-center gap-1.5 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-[#E8DACB]">
+          <button
+            type="button"
+            onClick={() => setActiveTab('news')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all cursor-pointer ${
+              activeTab === 'news'
+                ? 'bg-[#111518] text-[#FFCD05] shadow-sm'
+                : 'text-[#525C65] hover:bg-[#FDF8EE] hover:text-[#714508]'
+            }`}
+          >
+            <Newspaper className="h-4 w-4" />
+            <span>ප්‍රවෘත්ති සහ නිවේදන (News CMS)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('banners')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all cursor-pointer ${
+              activeTab === 'banners'
+                ? 'bg-[#111518] text-[#FFCD05] shadow-sm'
+                : 'text-[#525C65] hover:bg-[#FDF8EE] hover:text-[#714508]'
+            }`}
+          >
+            <Bell className="h-4 w-4" />
+            <span>Popups &amp; Banners Studio</span>
+          </button>
+        </div>
+      )}
 
       {/* OWASP ASVS v5.0 V7.4 Active Sessions Panel */}
       {showSessions && !isRunningInDemoMode() && (
@@ -504,20 +541,24 @@ export const AdminNewsPage: React.FC = () => {
         </div>
       )}
 
-      {feedback && (
-        <div
-          className={`mb-6 flex items-center gap-2 rounded-xl p-4 text-xs font-bold ring-1 ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-              : 'bg-red-50 text-red-900 ring-red-200'
-          }`}
-        >
-          {feedback.type === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
-          <span>{feedback.msg}</span>
-        </div>
-      )}
+      {activeTab === 'banners' && canManageBanners ? (
+        <AdminBannersPanel />
+      ) : (
+        <>
+          {feedback && (
+            <div
+              className={`mb-6 flex items-center gap-2 rounded-xl p-4 text-xs font-bold ring-1 ${
+                feedback.type === 'ok'
+                  ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+                  : 'bg-red-50 text-red-900 ring-red-200'
+              }`}
+            >
+              {feedback.type === 'ok' ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+              <span>{feedback.msg}</span>
+            </div>
+          )}
 
-      {/* Create / Edit Post Form */}
+          {/* Create / Edit Post Form */}
       {showEditor && (
         <form
           onSubmit={handleSave}
@@ -935,6 +976,8 @@ export const AdminNewsPage: React.FC = () => {
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

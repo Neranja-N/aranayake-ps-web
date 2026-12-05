@@ -48,8 +48,9 @@ jobs:
           cp -R backend/middleware deploy_stage/api/
           cp -R backend/public/. deploy_stage/api/
           rm -f deploy_stage/api/router.php
-          mkdir -p deploy_stage/api/uploads/news
+          mkdir -p deploy_stage/api/uploads/news deploy_stage/api/uploads/banners
           cp backend/public/uploads/.htaccess deploy_stage/api/uploads/.htaccess
+          cp backend/public/uploads/banners/.htaccess deploy_stage/api/uploads/banners/.htaccess
 
       - name: Deploy to Hostinger via FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -67,3 +68,4 @@ jobs:
             **/.git*
             **/.env
             **/api/uploads/news/**
+            **/api/uploads/banners/banner-*

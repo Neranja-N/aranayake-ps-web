@@ -96,3 +96,32 @@ export interface AdminSessionInfo {
   expires_at: string;
   is_current: boolean;
 }
+
+export type BannerDisplayMode = 'popup' | 'ribbon';
+export type BannerFrequency = 'session' | 'daily' | 'always';
+
+export interface PopupBanner {
+  id: number;
+  display_mode: BannerDisplayMode;
+  badge_si: string;
+  badge_en: string;
+  badge_ta: string;
+  title_si: string;
+  title_en: string;
+  title_ta: string;
+  subtitle_si: string;
+  subtitle_en: string;
+  subtitle_ta: string;
+  image_url: string | null;
+  cta_label_si: string;
+  cta_label_en: string;
+  cta_label_ta: string;
+  cta_url: string | null;
+  frequency: BannerFrequency;
+  priority: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}

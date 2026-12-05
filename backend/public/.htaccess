@@ -7,8 +7,8 @@ ServerSignature Off
   # Block direct web access to internal PHP directories & dotfiles
   RewriteRule ^(\.|config/|controllers/|middleware/|database/|cli/) - [F,L]
 
-  # Allow serving uploaded news images directly (PHP execution disabled in uploads/.htaccess)
-  RewriteCond %{REQUEST_URI} ^/api/uploads/news/
+  # Allow serving uploaded news & banner images directly (PHP execution disabled in uploads/.htaccess)
+  RewriteCond %{REQUEST_URI} ^/api/uploads/(news|banners)/
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
 

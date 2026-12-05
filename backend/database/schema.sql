@@ -101,6 +101,41 @@ CREATE TABLE IF NOT EXISTS `api_rate_limits` (
   KEY `idx_api_rate_limits_bucket_time` (`bucket_key`, `action`, `hit_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 6. Creative Sitewide Popups & Announcement Ribbons
+CREATE TABLE IF NOT EXISTS `popup_banners` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `display_mode` ENUM('popup', 'ribbon') NOT NULL DEFAULT 'popup',
+  `badge_si` VARCHAR(80) NOT NULL DEFAULT '',
+  `badge_en` VARCHAR(80) NOT NULL DEFAULT '',
+  `badge_ta` VARCHAR(80) NOT NULL DEFAULT '',
+  `title_si` VARCHAR(200) NOT NULL,
+  `title_en` VARCHAR(200) NOT NULL DEFAULT '',
+  `title_ta` VARCHAR(200) NOT NULL DEFAULT '',
+  `subtitle_si` VARCHAR(400) NOT NULL DEFAULT '',
+  `subtitle_en` VARCHAR(400) NOT NULL DEFAULT '',
+  `subtitle_ta` VARCHAR(400) NOT NULL DEFAULT '',
+  `image_url` VARCHAR(255) NULL DEFAULT NULL,
+  `cta_label_si` VARCHAR(80) NOT NULL DEFAULT '',
+  `cta_label_en` VARCHAR(80) NOT NULL DEFAULT '',
+  `cta_label_ta` VARCHAR(80) NOT NULL DEFAULT '',
+  `cta_url` VARCHAR(255) NULL DEFAULT NULL,
+  `frequency` ENUM('session', 'daily', 'always') NOT NULL DEFAULT 'session',
+  `priority` TINYINT UNSIGNED NOT NULL DEFAULT 10,
+  `starts_at` DATETIME NULL DEFAULT NULL,
+  `ends_at` DATETIME NULL DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `author_id` INT UNSIGNED NULL DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_popup_banners_active_mode` (`is_active`, `display_mode`, `priority`, `id`),
+  KEY `idx_popup_banners_schedule` (`starts_at`, `ends_at`),
+  CONSTRAINT `fk_popup_banners_author`
+    FOREIGN KEY (`author_id`) REFERENCES `admin_users` (`id`)
+    ON DELETE SET NULL
+    ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- SECURITY NOTE (LEAST-PRIVILEGE HOSTINGER DB USER):
 -- In Hostinger hPanel -> Databases -> MySQL Databases:

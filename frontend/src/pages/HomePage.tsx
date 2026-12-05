@@ -104,7 +104,12 @@ export const HomePage: React.FC = () => {
     },
   ];
 
-  const stats = [
+  const stats: Array<{
+    icon: React.ComponentType<{ className?: string }>;
+    value: string;
+    unit?: string;
+    label: { si: string; en: string; ta: string };
+  }> = [
     {
       icon: Landmark,
       value: '1988',
@@ -112,7 +117,8 @@ export const HomePage: React.FC = () => {
     },
     {
       icon: MapPin,
-      value: '118.84 km²',
+      value: '118.84',
+      unit: 'km²',
       label: { si: 'බල ප්‍රදේශය', en: 'Jurisdiction Area', ta: 'அதிகாரப் பரப்பளவு' },
     },
     {
@@ -701,9 +707,14 @@ export const HomePage: React.FC = () => {
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FFCD05]/15 text-[#FFCD05] ring-1 ring-[#FFCD05]/35">
                         <Icon className="h-6 w-6" />
                       </div>
-                      <div>
-                        <div className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#FFCD05] tabular-nums leading-none">
-                          {st.value}
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-1 whitespace-nowrap text-2xl sm:text-3xl lg:text-[34px] font-black text-[#FFCD05] tabular-nums leading-none">
+                          <span>{st.value}</span>
+                          {st.unit && (
+                            <span className="text-xs sm:text-sm lg:text-base font-bold text-[#FFCD05]/85">
+                              {st.unit}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1.5 text-xs sm:text-sm font-semibold text-white/80">
                           {pick(st.label)}

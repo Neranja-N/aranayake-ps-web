@@ -13,6 +13,7 @@ require_once $baseDir . '/config/env.php';
 require_once $baseDir . '/config/security.php';
 require_once $baseDir . '/controllers/AuthController.php';
 require_once $baseDir . '/controllers/NewsController.php';
+require_once $baseDir . '/controllers/BannerController.php';
 require_once $baseDir . '/controllers/UploadController.php';
 
 date_default_timezone_set('Asia/Colombo');
@@ -101,8 +102,32 @@ if ($method === 'DELETE' && preg_match('#^/admin/news/(\d+)$#', $route, $m)) {
     NewsController::delete((int) $m[1]);
 }
 
+if ($method === 'GET' && $route === '/banners') {
+    BannerController::publicIndex();
+}
+
+if ($method === 'GET' && $route === '/admin/banners') {
+    BannerController::adminIndex();
+}
+
+if ($method === 'POST' && $route === '/admin/banners') {
+    BannerController::create();
+}
+
+if ($method === 'PUT' && preg_match('#^/admin/banners/(\d+)$#', $route, $m)) {
+    BannerController::update((int) $m[1]);
+}
+
+if ($method === 'DELETE' && preg_match('#^/admin/banners/(\d+)$#', $route, $m)) {
+    BannerController::delete((int) $m[1]);
+}
+
 if ($method === 'POST' && $route === '/admin/upload') {
     UploadController::uploadNewsImage();
+}
+
+if ($method === 'POST' && $route === '/admin/upload-banner') {
+    UploadController::uploadBannerImage();
 }
 
 Security::jsonResponse(['error' => 'Endpoint not found.'], 404);
