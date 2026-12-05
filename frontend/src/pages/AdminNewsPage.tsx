@@ -17,9 +17,12 @@ import {
   MonitorSmartphone,
   Bell,
   Newspaper,
+  KeyRound,
+  EyeOff,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
+  changeAdminPassword,
   createNewsPost,
   deleteNewsPost,
   extractYouTubeId,
@@ -79,6 +82,13 @@ export const AdminNewsPage: React.FC = () => {
   const [sessions, setSessions] = useState<AdminSessionInfo[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [activeTab, setActiveTab] = useState<'news' | 'banners'>('news');
+  const [showPasswordPanel, setShowPasswordPanel] = useState(false);
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [showPwdChars, setShowPwdChars] = useState(false);
+  const [changingPwd, setChangingPwd] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
   const hasPermission = (perm: string) => {
     if (!user) return false;
@@ -142,8 +152,37 @@ export const AdminNewsPage: React.FC = () => {
       setPosts([]);
       setShowEditor(false);
       setShowSessions(false);
+      setShowPasswordPanel(false);
     } catch (err) {
       setFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Failed to sign out all devices.' });
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    if (newPwd.length < 12) {
+      setPwdFeedback({ type: 'err', msg: 'New password must be at least 12 characters long.' });
+      return;
+    }
+    if (newPwd !== confirmPwd) {
+      setPwdFeedback({ type: 'err', msg: 'New password and confirmation do not match.' });
+      return;
+    }
+    setChangingPwd(true);
+    try {
+      const res = await changeAdminPassword(currentPwd, newPwd, confirmPwd);
+      setCurrentPwd('');
+      setNewPwd('');
+      setConfirmPwd('');
+      setPwdFeedback({ type: 'ok', msg: res.message });
+      if (showSessions) {
+        await loadSessions();
+      }
+    } catch (err) {
+      setPwdFeedback({ type: 'err', msg: err instanceof Error ? err.message : 'Password change failed.' });
+    } finally {
+      setChangingPwd(false);
     }
   };
 
@@ -424,14 +463,27 @@ export const AdminNewsPage: React.FC = () => {
             </button>
           )}
           {!isRunningInDemoMode() && (
-            <button
-              type="button"
-              onClick={handleToggleSessions}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
-            >
-              <MonitorSmartphone className="h-4 w-4 text-[#FFCD05]" />
-              Sessions
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPasswordPanel((v) => !v);
+                  setPwdFeedback(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
+              >
+                <KeyRound className="h-4 w-4 text-[#FFCD05]" />
+                Password
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleSessions}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 cursor-pointer"
+              >
+                <MonitorSmartphone className="h-4 w-4 text-[#FFCD05]" />
+                Sessions
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -472,6 +524,118 @@ export const AdminNewsPage: React.FC = () => {
             <span>Popups &amp; Banners Studio</span>
           </button>
         </div>
+      )}
+
+      {/* OWASP ASVS v5.0 Level 3 Change Password Panel */}
+      {showPasswordPanel && !isRunningInDemoMode() && (
+        <form
+          onSubmit={handleChangePassword}
+          className="mb-8 rounded-3xl bg-white p-6 shadow-md ring-1 ring-[#FFCD05]/70"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6EAEF]">
+            <div>
+              <h2 className="text-sm font-extrabold text-[#111518] flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#714508]" />
+                Change Staff Password (OWASP ASVS v5.0 L3)
+              </h2>
+              <p className="text-xs text-[#525C65] mt-0.5">
+                Use 12–128 characters (passphrases with spaces supported). All other active sessions will be signed out immediately.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPwdChars((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#525C65] hover:bg-[#F2F4F7] cursor-pointer"
+              >
+                {showPwdChars ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <span>{showPwdChars ? 'Hide' : 'Show'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPasswordPanel(false)}
+                className="rounded-lg p-1.5 text-[#525C65] hover:bg-[#F2F4F7] cursor-pointer"
+                aria-label="Close change password"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {pwdFeedback && (
+            <div
+              className={`mt-4 flex items-center gap-2 rounded-xl p-3.5 text-xs font-bold ring-1 ${
+                pwdFeedback.type === 'ok'
+                  ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+                  : 'bg-red-50 text-red-900 ring-red-200'
+              }`}
+            >
+              {pwdFeedback.type === 'ok' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+              )}
+              <span>{pwdFeedback.msg}</span>
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">Current Password</label>
+              <input
+                required
+                type={showPwdChars ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={currentPwd}
+                onChange={(e) => setCurrentPwd(e.target.value)}
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">
+                New Password{' '}
+                <span className={newPwd.length >= 12 ? 'text-emerald-700' : 'text-[#687279]'}>
+                  ({newPwd.length}/12+ chars)
+                </span>
+              </label>
+              <input
+                required
+                minLength={12}
+                maxLength={128}
+                type={showPwdChars ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={newPwd}
+                onChange={(e) => setNewPwd(e.target.value)}
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2E3840] mb-1">Confirm New Password</label>
+              <input
+                required
+                minLength={12}
+                maxLength={128}
+                type={showPwdChars ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPwd}
+                onChange={(e) => setConfirmPwd(e.target.value)}
+                className="w-full rounded-xl border border-[#E6EAEF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm focus:border-[#FFCD05] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              type="submit"
+              disabled={changingPwd}
+              className="rounded-full bg-[#FFCD05] px-6 py-2.5 text-xs font-extrabold text-[#111518] shadow-sm hover:bg-[#F7B500] disabled:opacity-60 cursor-pointer"
+            >
+              {changingPwd ? 'Updating & Rotating Session...' : 'Update Password Securely'}
+            </button>
+          </div>
+        </form>
       )}
 
       {/* OWASP ASVS v5.0 V7.4 Active Sessions Panel */}

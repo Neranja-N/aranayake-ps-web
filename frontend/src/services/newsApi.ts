@@ -322,6 +322,33 @@ export async function revokeAdminSession(sessionId: number): Promise<void> {
   await apiFetch(`/auth/sessions/${sessionId}`, { method: 'DELETE' });
 }
 
+export async function changeAdminPassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string
+): Promise<{ message: string; revokedSessions: number }> {
+  if (isDemoFallback) {
+    throw new Error('Password changes require a live PHP/MySQL connection.');
+  }
+  const data = await apiFetch<{
+    message: string;
+    revokedSessions: number;
+    csrfToken: string;
+  }>('/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+      confirm_password: confirmPassword,
+    }),
+  });
+  if (data.csrfToken) {
+    csrfTokenCache = data.csrfToken;
+  }
+  return { message: data.message, revokedSessions: data.revokedSessions };
+}
+
 export async function fetchAdminNews(): Promise<NewsPost[]> {
   if (isDemoFallback) {
     return getDemoPosts();

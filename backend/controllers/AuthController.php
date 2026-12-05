@@ -11,6 +11,22 @@ final class AuthController
     // Real Argon2id dummy hash so non-existent usernames take identical verification time
     private const DUMMY_ARGON2ID_HASH = '$argon2id$v=19$m=65536,t=4,p=1$Y29uc3RhbnR0aW1lZHVtbXk$7G2j1k6m9n0p2q4r6s8t0u2v4w6x8y0z2A4B6C8D0E2';
 
+    /** @var list<string> Common / leaked / setup passwords rejected under ASVS v5.0 V6.2 */
+    private const BLOCKED_PASSWORDS = [
+        'password1234',
+        'password12345',
+        '123456789012',
+        'qwerty123456',
+        'admin1234567',
+        'administrator',
+        'aranayake@2026!',
+        'aranayake1234',
+        'aranayakeps123',
+        'srilanka1234',
+        'letmein12345',
+        'welcome12345',
+    ];
+
     public static function login(): never
     {
         Security::enforceRateLimit('auth_login', 15, 900);
@@ -163,5 +179,106 @@ final class AuthController
         }
 
         Security::jsonResponse(['message' => 'Session revoked.']);
+    }
+
+    /**
+     * OWASP ASVS v5.0 Level 3 (V6.2 + V7.4.1):
+     * Authenticated password change with current-password re-authentication,
+     * 12-128 char passphrase policy, Argon2id re-hashing, full revocation of
+     * all other sessions, and fresh session + CSRF rotation for current device.
+     */
+    public static function changePassword(): never
+    {
+        $ctx = AuthMiddleware::requireAuthAndCsrf();
+        Security::enforceRateLimit('auth_change_password', 5, 900, (string) $ctx['id']);
+
+        $body = Security::getJsonBody();
+        Security::assertAllowedKeys($body, ['current_password', 'new_password', 'confirm_password']);
+
+        $currentPassword = is_string($body['current_password'] ?? null) ? $body['current_password'] : '';
+        $newPassword     = is_string($body['new_password'] ?? null) ? $body['new_password'] : '';
+        $confirmPassword = is_string($body['confirm_password'] ?? null) ? $body['confirm_password'] : '';
+
+        if ($currentPassword === '' || $newPassword === '' || $confirmPassword === '') {
+            Security::jsonResponse(['error' => 'Current password, new password, and confirmation are required.'], 422);
+        }
+
+        if (strlen($currentPassword) > 128) {
+            Security::jsonResponse(['error' => 'Current password is invalid.'], 401);
+        }
+
+        $newLen = mb_strlen($newPassword, 'UTF-8');
+        if ($newLen < 12 || $newLen > 128) {
+            Security::jsonResponse([
+                'error' => 'New password must be between 12 and 128 characters (spaces & passphrases are supported).',
+            ], 422);
+        }
+
+        if (!hash_equals($newPassword, $confirmPassword)) {
+            Security::jsonResponse(['error' => 'New password and confirmation do not match.'], 422);
+        }
+
+        if (hash_equals($currentPassword, $newPassword)) {
+            Security::jsonResponse(['error' => 'New password must be different from your current password.'], 422);
+        }
+
+        $lowerNew = mb_strtolower(trim($newPassword), 'UTF-8');
+        if (in_array($lowerNew, self::BLOCKED_PASSWORDS, true)) {
+            Security::jsonResponse([
+                'error' => 'This password is too common or previously exposed. Please choose a unique passphrase.',
+            ], 422);
+        }
+
+        $lowerUser = mb_strtolower($ctx['username'], 'UTF-8');
+        $emailLocal = mb_strtolower(explode('@', $ctx['email'])[0] ?? '', 'UTF-8');
+        if (
+            ($lowerUser !== '' && str_contains($lowerNew, $lowerUser)) ||
+            (strlen($emailLocal) >= 4 && str_contains($lowerNew, $emailLocal))
+        ) {
+            Security::jsonResponse([
+                'error' => 'New password must not contain your username or email address.',
+            ], 422);
+        }
+
+        // Re-verify current password against stored hash (step-up re-authentication)
+        $stmt = Database::query(
+            'SELECT password_hash FROM admin_users WHERE id = :id AND is_active = 1 LIMIT 1',
+            ['id' => $ctx['id']]
+        );
+        $row = $stmt->fetch();
+
+        if (!is_array($row) || !password_verify($currentPassword, (string) $row['password_hash'])) {
+            Security::jsonResponse(['error' => 'Current password is incorrect.'], 401);
+        }
+
+        // Hash with Argon2id (OWASP recommended parameters)
+        $newHash = password_hash($newPassword, PASSWORD_ARGON2ID, [
+            'memory_cost' => 65536,
+            'time_cost'   => 4,
+            'threads'     => 1,
+        ]);
+
+        Database::query(
+            'UPDATE admin_users SET password_hash = :hash WHERE id = :id',
+            [
+                'hash' => $newHash,
+                'id'   => $ctx['id'],
+            ]
+        );
+
+        // Revoke ALL existing sessions across all devices, then issue a fresh session for this browser
+        $revoked = AuthMiddleware::revokeAllUserSessions($ctx['id']);
+        $session = AuthMiddleware::issueSession($ctx['id']);
+
+        Security::jsonResponse([
+            'message'         => 'Password updated securely. All other sessions have been signed out.',
+            'revokedSessions' => $revoked,
+            'csrfToken'       => $session['csrf_token'],
+            'session'         => [
+                'id'                   => $session['session_id'],
+                'expires_at'           => $session['expires_at'],
+                'idle_timeout_seconds' => $session['idle_timeout_seconds'],
+            ],
+        ]);
     }
 }

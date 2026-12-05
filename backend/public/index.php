@@ -86,6 +86,10 @@ if ($method === 'DELETE' && preg_match('#^/auth/sessions/(\d+)$#', $route, $m)) 
     AuthController::revokeSession((int) $m[1]);
 }
 
+if ($method === 'POST' && $route === '/auth/change-password') {
+    AuthController::changePassword();
+}
+
 if ($method === 'GET' && $route === '/admin/news') {
     NewsController::adminIndex();
 }
