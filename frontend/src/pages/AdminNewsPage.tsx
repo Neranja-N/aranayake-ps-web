@@ -452,16 +452,6 @@ export const AdminNewsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {activeTab === 'news' && (
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFCD05] px-5 py-2.5 text-xs font-extrabold text-[#111518] hover:bg-[#F7B500] cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
-            </button>
-          )}
           {!isRunningInDemoMode() && (
             <>
               <button
@@ -709,6 +699,27 @@ export const AdminNewsPage: React.FC = () => {
         <AdminBannersPanel />
       ) : (
         <>
+          {/* News CMS Action Header (Matches Popups & Banners Studio Layout) */}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#111518] flex items-center gap-2">
+                <Newspaper className="h-5 w-5 text-[#714508]" />
+                ප්‍රවෘත්ති සහ නිවේදන — News &amp; Notices CMS
+              </h2>
+              <p className="text-xs text-[#525C65] mt-0.5">
+                Publish trilingual council news, public notices, tenders, and development updates with galleries &amp; YouTube videos.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFCD05] px-5 py-2.5 text-xs font-extrabold text-[#111518] shadow-sm hover:bg-[#F7B500] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              නව ප්‍රවෘත්තියක් එක් කරන්න (New Post)
+            </button>
+          </div>
+
           {feedback && (
             <div
               className={`mb-6 flex items-center gap-2 rounded-xl p-4 text-xs font-bold ring-1 ${
