@@ -12,9 +12,9 @@ export const uiTranslations = {
     ta: 'சபரகமுவ மாகாணம் • கேகாலை மாவட்டம்',
   },
   officialPortalBadge: {
-    si: 'ශ්‍රී ලංකා ප්‍රජාතාන්ත්‍රික සමාජවාදී ජනරජයේ නිල පළාත් පාලන වෙබ් අඩවිය',
-    en: 'Official Local Government Web Portal of Sri Lanka',
-    ta: 'இலங்கை அரசாங்கத்தின் உத்தியோகபூர்வ உள்ளூராட்சி இணையதளம்',
+    si: 'ශ්‍රී ලංකා ප්‍රජාතාන්ත්‍රික සමාජවාදී ජනරජයේ නිල ප්‍රාදේශීය සභා වෙබ් අඩවිය',
+    en: 'Official Pradeshiya Sabha Web Portal of Sri Lanka',
+    ta: 'இலங்கை அரசாங்கத்தின் உத்தியோகபூர்வ பிரதேச சபை இணையதளம்',
   },
   navHome: { si: 'මුල් පිටුව', en: 'Home', ta: 'முகப்பு' },
   navAbout: { si: 'අප ගැන', en: 'About', ta: 'எம்மைப் பற்றி' },
